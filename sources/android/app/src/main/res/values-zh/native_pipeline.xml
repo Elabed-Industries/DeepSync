@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_pipeline_entry">多模型流水线与自动化</string>
+    <string name="native_pipeline_entry_desc">串联 Google 搜索、ChatGPT、Gemini、Claude、隔离 JS 与免提语音循环</string>
+    <string name="native_pipeline_title">流水线与沙盒</string>
+    <string name="native_pipeline_notif_channel">自动化流水线</string>
+    <string name="native_pipeline_notif_starting">正在启动自动化流水线…</string>
+    <string name="native_pipeline_notif_step">第 %1$d/%2$d 步：%3$s</string>
+    <string name="native_pipeline_builder_title">多模型顺序流水线</string>
+    <string name="native_pipeline_query_label">主题 / 初始查询</string>
+    <string name="native_pipeline_query_hint">例如：Android Compose Material 3 最新更新</string>
+    <string name="native_pipeline_start">启动流水线</string>
+    <string name="native_pipeline_stop">停止流水线</string>
+    <string name="native_pipeline_resume">继续执行</string>
+    <string name="native_pipeline_history_title">已保存流水线记录（%1$d）</string>
+    <string name="native_pipeline_history_empty">SQLite 中暂无流水线记录。</string>
+    <string name="native_pipeline_preset_note">顺序：Google 搜索 → Claude → Gemini → ChatGPT（跨应用控制需开启无障碍服务）。</string>
+    <string name="native_pipeline_started_msg">已在后台通知栏启动流水线</string>
+    <string name="native_pipeline_stopped_msg">已请求停止流水线</string>
+    <string name="native_pipeline_step_progress">步骤：%1$d / %2$d</string>
+    <string name="native_pipeline_use_chatgpt">包含 ChatGPT</string>
+    <string name="native_pipeline_use_gemini">包含 Gemini</string>
+    <string name="native_pipeline_use_claude">包含 Claude</string>
+    <string name="native_pipeline_a11y_warn">无障碍服务未开启 — Google 搜索可用，但跨应用调用 AI 需先开启 Droy 无障碍服务。</string>
+
+    <string name="native_js_title">隔离 JS 运行器</string>
+    <string name="native_js_desc">独立 WebView 沙盒：禁用文件访问、网络访问与原生 JS 桥接。</string>
+    <string name="native_js_hint">return [1,2,3].reduce((a,b) =&gt; a + b, 0);</string>
+    <string name="native_js_run">运行 JS</string>
+    <string name="native_js_running">执行中…</string>
+
+    <string name="native_gsearch_title">Google 搜索提取器</string>
+    <string name="native_gsearch_desc">通过移动端 WebView 提取 AI 概览及前 5 条结果（自动检测 /sorry/ 验证码）。</string>
+    <string name="native_gsearch_hint">输入搜索关键词…</string>
+    <string name="native_gsearch_run">搜索</string>
+    <string name="native_gsearch_running">搜索中…</string>
+
+    <string name="native_voice_loop_title">免提半双工语音循环</string>
+    <string name="native_voice_loop_desc">基于麦克风 VAD、AEC、降噪与 TTS 冷却。Android 系统禁止在无 Root 或 WebRTC 下直接采集/注入通话音频。</string>
+    <string name="native_voice_loop_listening">正在监听免提语音…</string>
+    <string name="native_voice_loop_start">启动循环</string>
+    <string name="native_voice_loop_stop">停止循环</string>
+    <string name="native_voice_loop_state">状态：%1$s</string>
+    <string name="native_voice_loop_perm_needed">启动语音循环需要麦克风权限。</string>
+</resources>

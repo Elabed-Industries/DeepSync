@@ -1,0 +1,30 @@
+<resources>
+    <string name="pet_overlay_idle_description">Droy pet. Tap to interact, tap repeatedly to check status, drag to move.</string>
+    <string name="pet_overlay_working_description">Droy pet. Tap to view current task actions, drag to move.</string>
+    <string name="pet_overlay_question_description">Droy pet. Tap to expand or collapse the question, drag to move. Draft answers are kept.</string>
+    <string name="pet_overlay_open_panel">View Droy messages</string>
+    <string name="pet_overlay_no_work">Droy has no active work</string>
+    <string name="pet_overlay_open_app">Open Droy</string>
+    <string name="pet_overlay_open_full_task">Open full task</string>
+    <string name="pet_overlay_working">Droy is working on a task</string>
+    <string name="pet_overlay_pausing">Pausing task…</string>
+    <string name="pet_overlay_paused">Task paused, waiting to continue</string>
+    <string name="pet_overlay_resuming">Resuming task…</string>
+    <string name="pet_overlay_stopping">Stopping task…</string>
+    <string name="pet_overlay_pause">Pause task</string>
+    <string name="pet_overlay_resume">Resume task</string>
+    <string name="pet_overlay_stop">Stop task</string>
+    <string name="pet_overlay_question_needed">A question needs your reply</string>
+    <string name="pet_overlay_question_multiple">Select one or more, or add your own reply</string>
+    <string name="pet_overlay_question_single">Select one, or enter your own reply</string>
+    <string name="pet_overlay_question_multiple_choices">Select one or more</string>
+    <string name="pet_overlay_question_single_choice">Select one option</string>
+    <string name="pet_overlay_question_custom">Write your answer</string>
+    <string name="pet_overlay_custom_hint">Add your thoughts…</string>
+    <string name="pet_overlay_answer_hint">Enter your answer…</string>
+    <string name="pet_overlay_custom_description">%1$s, enter answer manually</string>
+    <string name="pet_overlay_leave_unanswered">Skip</string>
+    <string name="pet_overlay_leave_unanswered_description">Leave this question blank and continue</string>
+    <string name="pet_overlay_send_answer">Send answer</string>
+    <string name="pet_overlay_answer_incomplete">Answer every question or skip this prompt.</string>
+</resources>

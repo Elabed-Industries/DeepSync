@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "Open Chat Studio Agentic",
+    "slug": "open-chat-studio-agentic",
+    "version": "3.0.0",
+    "android": {
+      "package": "com.independent.chatstudio.agentic"
+    },
+    "plugins": [
+      "expo-secure-store",
+      "expo-image-picker",
+      "expo-audio"
+    ]
+  }
+}

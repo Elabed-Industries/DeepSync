@@ -1,0 +1,26 @@
+name: Lint
+
+on: [push, pull_request]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      
+      - uses: psf/black@stable
+        with:
+          options: "--check --diff --verbose"
+          src: "."
+          version: "26.10.1"
+
+      - name: Type check
+        run: |
+          python -m pip install uv
+          uv run --locked --extra dev mypy mobilerun

@@ -1,0 +1,5 @@
+{
+  "name": "Droy",
+  "description": "An open-source Android AI assistant for companion conversation, research, and phone tasks with on-screen pets and local memory.",
+  "requestFramePermissions": []
+}

@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">Freefall</string>
+    <string name="cd_drop_mark">Freefall 助手标志</string>
+    <string name="cd_talk_button">按住或点击说话</string>
+    <string name="cd_stop_listening">停止聆听</string>
+    <string name="cd_settings">打开设置</string>
+    <string name="cd_history">打开任务历史</string>
+    <string name="cd_stop_task">停止运行任务</string>
+    <string name="cd_send_request">发送请求</string>
+    <string name="cd_clear_search">清除搜索</string>
+    <string name="cd_back">返回</string>
+    <string name="cd_onboarding_altitude">带滑翔伞的空中地平线</string>
+    <string name="cd_onboarding_shield">隐私防护与数据去向说明</string>
+    <string name="cd_remove_note">移除应用备注</string>
+    <string name="cd_biometric_lock">生物识别锁定图标</string>
+    <string name="cd_lock_section">锁定受保护区域</string>
+    <string name="biometric_unlock">使用生物识别解锁</string>
+    <string name="biometric_verify_allow">验证并允许</string>
+    <string name="biometric_setup_lock">设置屏幕锁定</string>
+    <string name="biometric_lock_now">立即锁定全部</string>
+</resources>

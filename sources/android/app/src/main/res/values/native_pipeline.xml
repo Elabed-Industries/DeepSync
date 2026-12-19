@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_pipeline_entry">Multi-AI Pipeline &amp; Automation</string>
+    <string name="native_pipeline_entry_desc">Chain Google Search, ChatGPT, Gemini, Claude, sandboxed JS, and speakerphone voice loop</string>
+    <string name="native_pipeline_title">Pipeline &amp; Sandbox</string>
+    <string name="native_pipeline_notif_channel">Automation Pipeline</string>
+    <string name="native_pipeline_notif_starting">Starting automation pipeline…</string>
+    <string name="native_pipeline_notif_step">Step %1$d/%2$d: %3$s</string>
+    <string name="native_pipeline_builder_title">Multi-AI Sequential Pipeline</string>
+    <string name="native_pipeline_query_label">Topic / Initial Query</string>
+    <string name="native_pipeline_query_hint">e.g. Latest Android Compose Material 3 updates</string>
+    <string name="native_pipeline_start">Start Pipeline</string>
+    <string name="native_pipeline_stop">Stop Pipeline</string>
+    <string name="native_pipeline_resume">Resume</string>
+    <string name="native_pipeline_history_title">Saved Pipeline Runs (%1$d)</string>
+    <string name="native_pipeline_history_empty">No pipeline runs stored in SQLite yet.</string>
+    <string name="native_pipeline_preset_note">Runs: Google Search → Claude → Gemini → ChatGPT (requires Accessibility Service for app control).</string>
+    <string name="native_pipeline_started_msg">Pipeline started in background notification</string>
+    <string name="native_pipeline_stopped_msg">Pipeline stop requested</string>
+    <string name="native_pipeline_step_progress">Steps: %1$d / %2$d</string>
+    <string name="native_pipeline_use_chatgpt">Include ChatGPT</string>
+    <string name="native_pipeline_use_gemini">Include Gemini</string>
+    <string name="native_pipeline_use_claude">Include Claude</string>
+    <string name="native_pipeline_a11y_warn">Accessibility Service is off — Google Search works, while AI app steps require enabling Droy Accessibility.</string>
+
+    <string name="native_js_title">Sandboxed JS Runner</string>
+    <string name="native_js_desc">Isolated WebView with no file access, no network access, and no native JS bridge.</string>
+    <string name="native_js_hint">return [1,2,3].reduce((a,b) =&gt; a + b, 0);</string>
+    <string name="native_js_run">Run JS</string>
+    <string name="native_js_running">Running…</string>
+
+    <string name="native_gsearch_title">Google Search Extractor</string>
+    <string name="native_gsearch_desc">Fetches AI Overview + top 5 organic results via mobile WebView (detects /sorry/ CAPTCHA).</string>
+    <string name="native_gsearch_hint">Search query…</string>
+    <string name="native_gsearch_run">Search</string>
+    <string name="native_gsearch_running">Searching…</string>
+
+    <string name="native_voice_loop_title">Speakerphone Voice Loop</string>
+    <string name="native_voice_loop_desc">Half-duplex mic VAD + AEC + NoiseSuppressor + TTS cooldown. Android blocks direct GSM/VoIP call audio capture without root or WebRTC.</string>
+    <string name="native_voice_loop_listening">Listening for speakerphone speech…</string>
+    <string name="native_voice_loop_start">Start Loop</string>
+    <string name="native_voice_loop_stop">Stop Loop</string>
+    <string name="native_voice_loop_state">State: %1$s</string>
+    <string name="native_voice_loop_perm_needed">Microphone permission is required to start the voice loop.</string>
+</resources>

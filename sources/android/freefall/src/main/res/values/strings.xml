@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">Freefall</string>
+    <string name="cd_drop_mark">Freefall companion mark</string>
+    <string name="cd_talk_button">Hold or tap to talk</string>
+    <string name="cd_stop_listening">Stop listening</string>
+    <string name="cd_settings">Open settings</string>
+    <string name="cd_history">Open task history</string>
+    <string name="cd_stop_task">Stop running task</string>
+    <string name="cd_send_request">Send request</string>
+    <string name="cd_clear_search">Clear search</string>
+    <string name="cd_back">Go back</string>
+    <string name="cd_onboarding_altitude">Aerial horizon with gliding canopy</string>
+    <string name="cd_onboarding_shield">Privacy shield and disclosure</string>
+    <string name="cd_remove_note">Remove app notes</string>
+    <string name="cd_biometric_lock">Biometric lock icon</string>
+    <string name="cd_lock_section">Lock protected section</string>
+    <string name="biometric_unlock">Unlock with biometrics</string>
+    <string name="biometric_verify_allow">Verify &amp; allow</string>
+    <string name="biometric_setup_lock">Set up screen lock</string>
+    <string name="biometric_lock_now">Lock all now</string>
+</resources>

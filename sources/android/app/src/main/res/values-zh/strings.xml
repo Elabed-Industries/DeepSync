@@ -1,0 +1,5 @@
+<resources>
+    <string name="droy_app_name">Droy</string>
+    <string name="droy_accessibility_service">Droy 手机操作</string>
+    <string name="droy_notification_service">Droy 通知管理</string>
+</resources>

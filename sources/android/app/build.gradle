@@ -1,0 +1,85 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.plugin.compose'
+}
+
+android {
+    namespace 'io.droyagent.app'
+    compileSdk 37
+    buildFeatures {
+        compose true
+        buildConfig true
+    }
+    signingConfigs {
+        debug {
+            storeFile file("${rootDir}/debug.keystore")
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+    defaultConfig {
+        applicationId 'io.droyagent.app'
+        minSdk 30
+        targetSdk 36
+        versionCode 3
+        versionName '0.0.3'
+        manifestPlaceholders.droyLauncherIcon = '@mipmap/ic_launcher_closeup'
+        [Closeup: 'closeup', Sunglasses: 'sunglasses', Headphones: 'headphones', Programmer: 'programmer',
+         HatScarf: 'hat_scarf', SleepCurled: 'sleep_curled', SleepSide: 'sleep_side',
+         SleepBellyUp: 'sleep_belly_up', SleepSlumped: 'sleep_slumped'].each { name, resource ->
+            manifestPlaceholders["droyLauncher${name}Icon"] = "@mipmap/ic_launcher_${resource}"
+        }
+        buildConfigField 'boolean', 'DROY_RANDOM_LAUNCHER_ICONS', 'true'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+            keepDebugSymbols += ['**/*.so']
+        }
+    }
+    buildTypes {
+        debug {
+            applicationIdSuffix '.dev'
+            signingConfig signingConfigs.debug
+        }
+        release {
+            minifyEnabled false
+        }
+    }
+}
+
+dependencies {
+    implementation project(':android-use')
+    implementation project(':terminal-ui')
+    implementation project(':freefall')
+    implementation 'org.commonmark:commonmark:0.31.0'
+    implementation 'org.commonmark:commonmark-ext-gfm-tables:0.31.0'
+    implementation 'org.commonmark:commonmark-ext-gfm-strikethrough:0.31.0'
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.2.21'
+    def composeBom = platform('androidx.compose:compose-bom:2026.09.00')
+    implementation composeBom
+    androidTestImplementation composeBom
+    implementation 'androidx.activity:activity-compose:1.11.0'
+    implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.9.4'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4'
+    implementation 'androidx.navigation:navigation-compose:2.9.8'
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.foundation:foundation'
+    implementation 'androidx.compose.material3:material3:1.5.0-beta02'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+    androidTestImplementation 'androidx.compose.ui:ui-test-junit4'
+    debugImplementation 'androidx.compose.ui:ui-test-manifest'
+    implementation 'androidx.webkit:webkit:1.17.0'
+    implementation 'androidx.core:core:1.17.0'
+    implementation 'org.nanohttpd:nanohttpd:2.3.1'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20250517'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+}
