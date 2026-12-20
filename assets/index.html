@@ -82,8 +82,8 @@
         background: none;
       }
       button {
-        min-height: 43px;
-        min-width: 42px;
+        min-height: 48px;
+        min-width: 48px;
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -346,6 +346,51 @@
         vertical-align: middle;
         accent-color: teal;
       }
+      .tabs {
+        display: flex;
+        gap: 6px;
+        margin: 10px 0;
+      }
+      .tabs button {
+        flex: 1;
+        background: var(--card);
+        border: 1px solid var(--line);
+        color: var(--sub);
+        padding: 8px 6px;
+        font-size: 13px;
+      }
+      .tabs button.selected {
+        background: var(--soft);
+        color: var(--fg);
+        border-color: var(--deep);
+      }
+      .badge {
+        display: inline-block;
+        font-size: 11px;
+        font-weight: 700;
+        padding: 2px 8px;
+        border-radius: 10px;
+        background: var(--soft);
+        color: var(--fg);
+        margin-inline-end: 6px;
+      }
+      .badge.warn {
+        color: var(--warn);
+        border: 1px solid var(--line);
+      }
+      .mono {
+        font-family: ui-monospace, monospace;
+        font-size: 13px;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 10px;
+        margin: 6px 0;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        max-height: 240px;
+        overflow: auto;
+      }
     </style>
   </head>
   <body>
@@ -363,7 +408,7 @@
         D = window.Device,
         main = $("main"),
         modal = $("dialog"),
-        providers = ["OpenAI", "DeepSeek", "Gemini", "Qwen", "Custom"];
+        providers = ["OpenAI", "DeepSeek", "Gemini (Key)", "Qwen", "Custom", "Gemini (Built-in)"];
       const icons = {
         chat: "M4 4h16v13H9l-5 4z M8 9h8M8 13h5",
         agenda: "M4 6h16v15H4zM8 3v6M16 3v6M4 11h16M9 16l2 2 4-4",
@@ -403,6 +448,7 @@
             })[c],
         );
       let bad = false,
+        hasSavedData = false,
         S = {
           sessions: [],
           session: { id: "default", title: "Alfred", style: "" },
@@ -411,25 +457,40 @@
           notes: [],
           chat: [],
           lang: navigator.language.startsWith("ar") ? "ar" : "en",
-          models: ["", "", "", "", ""],
+          models: ["", "", "", "", "", "gemini-4-hydrogen"],
           routing: "balanced",
           adaptive: true,
           fallback: true,
           caps: {},
           agent: true,
-          p: 0,
+          p: 5,
         };
       try {
-        Object.assign(S, JSON.parse(D.load()));
+        const rawStore = D.load();
+        if (rawStore && rawStore !== "{}") hasSavedData = true;
+        Object.assign(S, JSON.parse(rawStore));
       } catch {
         bad = true;
       }
       while(S.models.length<providers.length) S.models.push("");
-      const streamText = {}, streamFrom = {}, pendingCompare = [];
-      let listening = false;
+      if (!S.models[5]) S.models[5] = "gemini-4-hydrogen";
+      const hasBuiltInAi = !!(D.hasBuiltInAi && D.hasBuiltInAi());
+      const hasLegacyKey = [0, 1, 2, 3, 4].some((i) => D.hasKey(i));
+      if (hasBuiltInAi && (!hasSavedData || (!hasLegacyKey && !D.hasKey(S.p)))) S.p = 5;
+      if (!hasBuiltInAi && S.p === 5) S.p = 0;
+      const streamText = {}, streamFrom = {}, pendingCompare = [], toolWaiters = {};
+      let listening = false, memTab = "notes", refreshPipelineHistoryUI = null;
       function flags(i) {
-        return {id:i,model:S.models[i],quality:3,speed:3,cost:3,
-          vision:i===0||i===2,tools:true,...(S.caps[i]||{})};
+        return {
+          id: i,
+          model: S.models[i],
+          quality: i === 5 ? 4 : 3,
+          speed: i === 5 ? 4 : 3,
+          cost: i === 5 ? 1 : 3,
+          vision: i === 0 || i === 2 || i === 5,
+          tools: true,
+          ...(S.caps[i] || {}),
+        };
       }
       function stopRequests(){
         pendingCompare.length=0;
@@ -437,6 +498,7 @@
           if(D.cancel) D.cancel(id);
           delete requests[id];delete streamText[id];delete streamFrom[id];
         }
+        if(D.pipelineStop) D.pipelineStop();
         if(D.gatewayStop) D.gatewayStop();
         if(D.deviceStop) D.deviceStop();
         D.action("voiceStop","",0);
@@ -544,9 +606,15 @@
         let logo = el("div", h, "row");
         logo.innerHTML =
           '<svg style="width:34px;height:34px" viewBox="0 0 36 36"><rect width="36" height="36" rx="12" fill="#143d3b" stroke="none"/><path stroke="#bbf6d7" stroke-width="3" d="M9 26L18 9L27 26"/><path fill="#ffca93" stroke="none" d="M18 18L19.5 22L23 23L19.5 24L18 28L16.5 24L13 23L16.5 22Z"/></svg><strong>Alfred</strong>';
+        const hasOtherKeys = [0, 1, 2, 3, 4].some((i) => D.hasKey(i) && S.models[i]);
+        const aiBadge = D.hasKey(S.p)
+          ? (S.p === 5 && (!S.adaptive || !hasOtherKeys)
+              ? L("Gemini · Built-in", "جيميناي • مدمج")
+              : (S.adaptive ? L("Adaptive", "توجيه ذكي") : providers[S.p]))
+          : L("On device", "على الجهاز");
         btn(
           h,
-          D.hasKey(S.p) ? (S.adaptive?L("Adaptive","توجيه ذكي"):providers[S.p]) : L("On device", "على الجهاز"),
+          aiBadge,
           () => go(3),
           "spark",
           "soft",
@@ -568,7 +636,8 @@
         );
         if (page === 0) chat(dock);
         else if (page === 3) settings();
-        else list(page === 1 ? "tasks" : "notes", labels[page]);
+        else if (page === 2) memoryCenter(labels[2]);
+        else list("tasks", labels[1]);
         if (bad)
           toast(
             L(
@@ -629,9 +698,38 @@
           el("h3", main, "", L("Quick actions", "اختصارات"));
           let g = el("div", main, "grid");
           btn(g, L("Add a task", "مهمة جديدة"), () => edit("tasks"), "plus");
-          btn(g, L("Remember", "احفظ ملاحظة"), () => edit("notes"), "note");
-          btn(g, L("Search web", "بحث الويب"), () => tool("search"), "search");
-          btn(g, L("All tools", "كل الأدوات"), tools, "grid");
+          btn(g, L("Pipeline Queue", "مسار متعدد الخطوات"), () => openPipelineCenter(), "spark");
+          btn(g, L("Search (JSON)", "بحث جوجل JSON"), () => openWebSearchTool(), "search");
+          btn(g, L("JS & Math", "رمل JS والرياضيات"), () => openSandboxTool(), "grid");
+          btn(g, L("Usage Insights", "تحليل الاستخدام"), () => openUsageInsights(), "chart");
+          btn(g, L("All tools", "كل الأدوات"), tools, "more");
+          if (!D.preview) {
+            let memCount = 0, pipeCount = 0, macroCount = 0, overdue = S.tasks.filter((t) => !t.done && t.at && t.at < Date.now()).length;
+            try { if (D.memoryStats) memCount = JSON.parse(D.memoryStats()).count || 0; } catch {}
+            try { if (D.pipelineHistory) pipeCount = JSON.parse(D.pipelineHistory()).length || 0; } catch {}
+            try { if (D.macroList) macroCount = JSON.parse(D.macroList()).length || 0; } catch {}
+            let brief = el("div", main, "card");
+            el("b", brief, "", L("Proactive context", "السياق الذكي لليوم"));
+            let summaryParts = [
+              L(pending + " open tasks", pending + " مهام مفتوحة"),
+              overdue ? L(overdue + " overdue", overdue + " متأخرة") : null,
+              L(memCount + " memories", memCount + " عناصر ذاكرة"),
+              L(macroCount + " macros", macroCount + " ماكرو"),
+              L(pipeCount + " pipeline runs", pipeCount + " تشغيلات مسار"),
+            ].filter(Boolean);
+            el("p", brief, "sub copy", summaryParts.join(" · "));
+            let br = el("div", brief, "tools");
+            br.style.marginTop = "8px";
+            btn(br, L("Daily Briefing Pipeline", "موجز اليوم التلقائي"), () => {
+              const openTxt = S.tasks.filter((t) => !t.done).slice(0, 5).map((t) => "- " + t.text).join("\\n") || "None";
+              openPipelineCenter(L("Daily Briefing", "موجز اليوم"), [
+                { type: "google_search", value: "top technology productivity news today" },
+                { type: "ask_ai", value: "Create a crisp 4-bullet morning briefing combining these headlines:\n{PREV_RESULT}\n\nAnd my open tasks:\n" + openTxt },
+                { type: "memory_save", value: "daily_briefing_" + new Date().toISOString().slice(0, 10), kind: "task_summary" }
+              ]);
+            }, "spark", "soft");
+            btn(br, L("Reports Center", "مركز التقارير"), report, "chart", "soft");
+          }
           el("h3", main, "", L("Try a command", "جرّب أمر"));
           btn(
             main,
@@ -683,7 +781,7 @@
           el("b",card,"",streamFrom[id]||requests[id]);
           const live=el("div",card,"copy",streamText[id]||L("Awaiting approval / response…","في انتظار الموافقة أو الرد…"));
           live.id="live_"+id;live.dir="auto";
-          const stop=btn(card,L("Stop request","إيقاف الطلب"),()=>{pendingCompare.length=0;if(D.cancel)D.cancel(id);if(D.gatewayStop)D.gatewayStop();if(D.deviceStop)D.deviceStop();},"close","soft");
+          const stop=btn(card,L("Stop request","إيقاف الطلب"),()=>{pendingCompare.length=0;if(D.cancel)D.cancel(id);if(id.startsWith("pipe")&&D.pipelineStop)D.pipelineStop();if(D.gatewayStop)D.gatewayStop();if(D.deviceStop)D.deviceStop();},"close","soft");
         }
         if (pic)
           btn(
@@ -889,14 +987,21 @@
         el("h1", h, "", title);
         btn(h, L("New", "جديد"), () => edit(k), "plus", "solid");
         if (task) {
-          btn(main, L("Plan my day", "رتّب يومي"), plan, "agenda", "soft");
+          let rowBtns = el("div", main, "tools");
+          btn(rowBtns, L("Plan my day", "رتّب يومي"), plan, "agenda", "soft");
+          btn(rowBtns, L("Pipeline Queue", "المسارات"), () => openPipelineCenter(), "spark", "soft");
+          btn(rowBtns, L("Usage Insights", "الاستخدام"), () => openUsageInsights(), "chart", "soft");
           if (!D.enabled())
             btn(
-              main,
+              rowBtns,
               L("Enable alerts", "فعّل التنبيهات"),
               () => D.notifyAccess(),
               "clock",
+              "soft",
             );
+          const overdue = S.tasks.filter((t) => !t.done && t.at && t.at < Date.now()).length;
+          if (overdue)
+            el("p", main, "danger sub", L(overdue + " overdue task(s) need attention.", overdue + " مهام متأخرة تحتاج مراجعة."));
         } else
           el(
             "p",
@@ -954,6 +1059,164 @@
         }
         input.oninput = paint;
         paint();
+      }
+      function memoryCenter(title) {
+        let h = el("div", main, "spread");
+        el("h1", h, "", title);
+        btn(
+          h,
+          memTab === "memory"
+            ? L("Add memory", "إضافة ذاكرة")
+            : memTab === "macros"
+              ? L("New pipeline", "مسار جديد")
+              : L("New", "جديد"),
+          () => {
+            if (memTab === "memory") editMemory();
+            else if (memTab === "macros") openPipelineCenter();
+            else edit("notes");
+          },
+          "plus",
+          "solid",
+        );
+        let tabs = el("div", main, "tabs");
+        [
+          ["notes", L("Notes", "الملاحظات")],
+          ["memory", L("Agent Memory", "ذاكرة الوكيل")],
+          ["macros", L("Macros", "الماكرو")],
+        ].forEach(([id, label]) =>
+          btn(tabs, label, () => { memTab = id; render(); }, "", memTab === id ? "selected" : ""),
+        );
+        if (memTab === "notes") {
+          el("p", main, "sub", L("Private encrypted notes. Only shared when you select them.", "ملاحظات خاصة مشفّرة. بتشارك اللي تختاره بس."));
+          let input = el("input", main);
+          input.placeholder = L("Filter notes…", "بحث في الملاحظات…");
+          let area = el("div", main);
+          function paintNotes() {
+            area.replaceChildren();
+            let rows = S.notes.filter((t) => t.text.toLowerCase().includes(input.value.toLowerCase()));
+            if (!rows.length) el("p", area, "card", L("No notes yet. Tap + to add.", "لا توجد ملاحظات بعد. اضغط + للإضافة."));
+            for (let t of rows) {
+              let box = el("div", area, "card row");
+              let b = el("div", box, "grow");
+              el("div", b, "copy", t.text).dir = "auto";
+              btn(box, L("Edit", "تعديل"), () => edit("notes", t), "more", "icon");
+            }
+          }
+          input.oninput = paintNotes;
+          paintNotes();
+          return;
+        }
+        if (memTab === "memory") {
+          if (!D.memoryList) {
+            el("p", main, "card", L("SQLite Agent Memory is available in the Android app.", "ذاكرة الوكيل (SQLite) متاحة في تطبيق أندرويد."));
+            return;
+          }
+          let stats = { count: 0, bytes: 0 };
+          try { stats = JSON.parse(D.memoryStats()); } catch {}
+          el("p", main, "sub", L(stats.count + " entries in SQLite WAL (" + stats.bytes + " B)", stats.count + " عنصر في قاعدة SQLite (" + stats.bytes + " بايت)"));
+          let q = el("input", main);
+          q.placeholder = L("Search key, kind or value…", "بحث بالاسم أو النوع أو المحتوى…");
+          let area = el("div", main);
+          function paintMemory() {
+            area.replaceChildren();
+            let items = [];
+            try { items = JSON.parse(D.memoryList(q.value.trim(), 50)); } catch {}
+            if (!items.length) {
+              el("p", area, "card", L("No stored memories matching your query.", "لا توجد ذكريات مطابقة لبحثك."));
+              return;
+            }
+            for (let it of items) {
+              let card = el("div", area, "card");
+              let top = el("div", card, "spread");
+              let left = el("div", top);
+              el("span", left, "badge", it.kind || "fact");
+              el("b", left, "copy", it.key);
+              let actions = el("div", top, "row");
+              btn(actions, L("Use", "استخدام"), () => { draft = it.value; go(0); }, "chat", "icon");
+              btn(actions, L("Edit", "تعديل"), () => editMemory(it), "more", "icon");
+              btn(actions, L("Delete", "حذف"), () => confirmBox(
+                L("Delete memory?", "حذف الذاكرة؟"),
+                it.key,
+                L("Delete", "حذف"),
+                () => { D.memoryDelete(it.key); render(); },
+              ), "close", "icon danger");
+              el("p", card, "copy", it.value).dir = "auto";
+              if (it.updatedAt) el("small", card, "", it.updatedAt.slice(0, 19).replace("T", " "));
+            }
+          }
+          q.oninput = paintMemory;
+          paintMemory();
+          return;
+        }
+        if (!D.macroList) {
+          el("p", main, "card", L("Schema-3 secret-masked macros are available in the Android app.", "وحدات الماكرو المشفّرة متاحة في تطبيق أندرويد."));
+          return;
+        }
+        let macros = [];
+        try { macros = JSON.parse(D.macroList()); } catch {}
+        el("p", main, "sub", L("Reusable pipeline workflows with automatic secret masking (schema v3).", "مسارات عمل محفوظة مع إخفاء تلقائي للمفاتيح والأسرار (الإصدار ٣)."));
+        if (!macros.length) {
+          el("p", main, "card", L("No macros saved yet. Build one in Pipeline Queue and tap Save as Macro.", "لا توجد وحدات ماكرو بعد. أنشئ مسارًا واحفظه كـ Macro."));
+          return;
+        }
+        for (let mc of macros) {
+          let card = el("div", main, "card");
+          el("b", card, "copy", mc.name || mc.id);
+          let steps = Array.isArray(mc.steps) ? mc.steps : [];
+          el("p", card, "sub", steps.length + L(" steps · schema v" + (mc.schemaVersion || 3), " خطوات • إصدار " + (mc.schemaVersion || 3)));
+          let summary = steps.slice(0, 4).map((s, idx) => (idx + 1) + ". " + (s.type || s.op) + ": " + String(s.value || "").slice(0, 48)).join("\n");
+          if (summary) el("div", card, "mono", summary);
+          let row = el("div", card, "tools");
+          btn(row, L("Run Pipeline", "تشغيل المسار"), () => {
+            if (!D.pipelineRun) return;
+            let id = "pipe" + uid();
+            requests[id] = "Pipeline · " + (mc.name || "Macro");
+            D.pipelineRun(id, mc.name || "Macro", JSON.stringify(steps));
+            go(0);
+          }, "spark", "soft");
+          btn(row, L("Edit", "تعديل"), () => openPipelineCenter(mc.name || "", steps), "grid", "soft");
+          btn(row, L("Delete", "حذف"), () => confirmBox(
+            L("Delete macro?", "حذف الماكرو؟"),
+            mc.name || mc.id,
+            L("Delete", "حذف"),
+            () => { D.macroDelete(mc.id); render(); },
+          ), "close", "danger");
+        }
+      }
+      function editMemory(item = null) {
+        if (!D.memorySet) return toast(L("Android app required", "يتطلب تطبيق أندرويد"));
+        let m = sheet(item ? L("Edit memory", "تعديل الذاكرة") : L("Add agent memory", "إضافة لذاكرة الوكيل"));
+        el("label", m, "", L("Memory key", "مفتاح الذاكرة"));
+        let k = el("input", m);
+        k.value = item ? item.key : "";
+        k.placeholder = L("e.g. travel_budget, preferred_format", "مثال: ميزانية_السفر، الأسلوب_المفضل");
+        k.maxLength = 160;
+        if (item) k.readOnly = true;
+        el("label", m, "", L("Kind", "النوع"));
+        let kind = el("select", m);
+        [
+          ["fact", L("Fact", "حقيقة")],
+          ["preference", L("Preference", "تفضيل")],
+          ["decision", L("Decision", "قرار")],
+          ["task_summary", L("Task summary", "ملخص مهمة")],
+        ].forEach(([val, lbl]) => el("option", kind, "", lbl).value = val);
+        kind.value = item?.kind || "fact";
+        el("label", m, "", L("Value", "المحتوى"));
+        let v = el("textarea", m);
+        v.rows = 5;
+        v.dir = "auto";
+        v.value = item ? item.value : "";
+        btn(m, L("Save memory", "حفظ الذاكرة"), () => {
+          if (!k.value.trim() || !v.value.trim()) return toast(L("Enter key and value", "أدخل المفتاح والمحتوى"));
+          let res = {};
+          try { res = JSON.parse(D.memorySet(k.value.trim(), v.value.trim(), kind.value)); } catch {}
+          if (res.ok) {
+            close();
+            memTab = "memory";
+            go(2);
+            toast(L("Saved to SQLite Memory", "تم الحفظ في ذاكرة SQLite"));
+          } else toast(L("Failed: ", "تعذّر الحفظ: ") + (res.error || "error"));
+        }, "check", "solid wide");
       }
       function local(t) {
         let d = new Date(t);
@@ -1462,12 +1725,13 @@
         );
       }
       function report() {
-        let m = sheet(L("Activity report", "تقرير النشاط"));
+        let m = sheet(L("Reports Center", "مركز التقارير"));
         let tasks = S.tasks,
-          done = tasks.filter((t) => t.done).length;
+          done = tasks.filter((t) => t.done).length,
+          overdue = tasks.filter((t) => !t.done && t.at && t.at < Date.now()).length;
         let lines = [
-          "Alfred • " + date(Date.now()),
-          L("Completed", "اكتمل") + " " + done + " / " + tasks.length,
+          "Alfred Unified Report • " + date(Date.now()),
+          L("Tasks completed: ", "المهام المكتملة: ") + done + " / " + tasks.length + (overdue ? " (" + overdue + " overdue)" : ""),
           "",
         ];
         for (let task of [...tasks].sort(byDate))
@@ -1476,9 +1740,51 @@
               (task.at ? date(task.at) + " · " : "") +
               task.text,
           );
-        for (let r of S.routines) lines.push("\n" + r.title, ...r.log);
+        if (S.routines.length) {
+          lines.push("", "=== " + L("Routines", "الروتين") + " ===");
+          for (let r of S.routines) lines.push(r.title, ...r.log);
+        }
+        if (D.pipelineHistory) {
+          try {
+            const runs = JSON.parse(D.pipelineHistory());
+            if (runs.length) {
+              lines.push("", "=== " + L("Pipeline Runs (SQLite WAL)", "تشغيلات المسار (SQLite)") + " ===");
+              for (let r of runs.slice(0, 10)) {
+                lines.push("• " + r.title + " [" + r.status + "] " + r.completedSteps + "/" + r.totalSteps + " · " + date(r.updatedAt));
+                if (r.finalResult) lines.push("  " + String(r.finalResult).replace(/\s+/g, " ").slice(0, 220));
+              }
+            }
+          } catch {}
+        }
+        if (D.memoryStats && D.macroList) {
+          try {
+            const ms = JSON.parse(D.memoryStats());
+            const mc = JSON.parse(D.macroList());
+            lines.push("", "=== " + L("Agent Memory & Macros", "ذاكرة الوكيل والماكرو") + " ===");
+            lines.push("SQLite Memories: " + ms.count + " (" + ms.bytes + " B)");
+            lines.push("Saved Macros (v3): " + mc.length);
+          } catch {}
+        }
+        if (D.usageSummary) {
+          try {
+            const us = JSON.parse(D.usageSummary());
+            if (us.ok && Array.isArray(us.apps)) {
+              lines.push("", "=== " + L("App Usage Today", "استخدام التطبيقات اليوم") + " (" + us.totalMinutes + " min) ===");
+              for (let a of us.apps.slice(0, 6)) lines.push("• " + a.name + ": " + a.minutes + " min");
+            }
+          } catch {}
+        }
+        if (D.approvalAudit) {
+          try {
+            const audit = JSON.parse(D.approvalAudit()).slice(-10).reverse();
+            if (audit.length) {
+              lines.push("", "=== " + L("Recent Approvals", "سجل الموافقات الأخير") + " ===");
+              for (let a of audit) lines.push(date(a.time) + " · " + a.kind + " · " + a.decision);
+            }
+          } catch {}
+        }
         const field = el("textarea", m);
-        field.rows = 10;
+        field.rows = 12;
         field.value = lines.join("\n");
         btn(
           m,
@@ -1913,9 +2219,327 @@
           const id="tool"+uid();requests[id]="API tool";close();go(0);D.gatewayRun(id,JSON.stringify(v));
         },"spark","solid wide");
       }
+      function openPipelineCenter(prefillTitle = "", prefillSteps = null) {
+        if (!D.pipelineRun) return toast(L("Android app required", "يتطلب تطبيق أندرويد"));
+        const m = sheet(L("Multi-step Pipeline Queue", "طابور المسارات متعدد الخطوات"));
+        el("p", m, "sub", L("Chain Google Search, Built-in Gemini AI, JS Sandbox, Safe Math, and SQLite Memory. Use {PREV_RESULT} to pass output forward.", "اربط بحث جوجل وجيميناي المدمج وJS Sandbox والرياضيات وذاكرة SQLite. استخدم {PREV_RESULT} لتمرير نتيجة الخطوة السابقة."));
+        const titleInp = el("input", m);
+        titleInp.placeholder = L("Pipeline title", "عنوان المسار");
+        titleInp.maxLength = 120;
+        titleInp.value = prefillTitle || L("Research & Summarize", "بحث وتلخيص");
+        const stepList = el("div", m);
+        const stepTypes = [
+          ["google_search", L("Google Search", "بحث جوجل")],
+          ["ask_ai", L("Ask Gemini AI", "اسأل جيميناي")],
+          ["js_code", L("JS Sandbox", "كود JS معزول")],
+          ["math", L("Safe Math", "حساب رياضي")],
+          ["memory_save", L("Save Memory", "حفظ في الذاكرة")],
+        ];
+        function addStepRow(prefill = null) {
+          if (stepList.children.length >= 15) return toast(L("Max 15 steps", "الحد الأقصى ١٥ خطوة"));
+          const box = el("div", stepList, "card");
+          const top = el("div", box, "row");
+          const typeSel = el("select", top, "grow");
+          stepTypes.forEach(([v, lbl]) => el("option", typeSel, "", lbl).value = v);
+          typeSel.value = prefill?.type || "ask_ai";
+          btn(top, L("Remove", "إزالة"), () => box.remove(), "close", "icon");
+          const kindSel = el("select", box);
+          [["task_summary", "task_summary"], ["fact", "fact"], ["preference", "preference"], ["decision", "decision"]].forEach(([v, lbl]) => el("option", kindSel, "", lbl).value = v);
+          kindSel.value = prefill?.kind || "task_summary";
+          kindSel.hidden = typeSel.value !== "memory_save";
+          const valInp = el("textarea", box);
+          valInp.rows = 2;
+          valInp.dir = "auto";
+          valInp.maxLength = 8000;
+          valInp.value = prefill?.value || "";
+          const syncPlaceholder = () => {
+            kindSel.hidden = typeSel.value !== "memory_save";
+            valInp.placeholder = {
+              google_search: L("Search query (can include {PREV_RESULT})", "كلمات البحث"),
+              ask_ai: L("Prompt for Gemini (use {PREV_RESULT})", "سؤال لجيميناي (استخدم {PREV_RESULT})"),
+              js_code: L("JS body with PREV_RESULT, e.g. return PREV_RESULT.length;", "كود JS مع PREV_RESULT"),
+              math: L("Expression, e.g. (120 * 1.14) + 50", "معادلة حسابية"),
+              memory_save: L("Memory key name (saves {PREV_RESULT})", "اسم مفتاح الذاكرة"),
+            }[typeSel.value];
+          };
+          typeSel.onchange = syncPlaceholder;
+          syncPlaceholder();
+          btn(box, L("+ Insert {PREV_RESULT}", "+ إدراج {PREV_RESULT}"), () => {
+            valInp.value += (valInp.value ? " " : "") + "{PREV_RESULT}";
+            valInp.focus();
+          }, "", "soft");
+          box._read = () => ({
+            type: typeSel.value,
+            value: valInp.value.trim(),
+            kind: kindSel.value,
+          });
+        }
+        const initialSteps = (Array.isArray(prefillSteps) && prefillSteps.length)
+          ? prefillSteps
+          : [
+              { type: "google_search", value: draft.trim() || "latest AI developer productivity tools" },
+              { type: "ask_ai", value: "Summarize the key takeaways concisely in 4 bullet points:\n{PREV_RESULT}" },
+              { type: "memory_save", value: "research_summary", kind: "task_summary" },
+            ];
+        initialSteps.forEach(addStepRow);
+        const builderBar = el("div", m, "tools");
+        btn(builderBar, L("Add step", "أضف خطوة"), () => addStepRow(), "plus", "soft");
+        btn(builderBar, L("Preset: Search -> AI -> Save", "نموذج: بحث ثم AI ثم حفظ"), () => {
+          stepList.replaceChildren();
+          [
+            { type: "google_search", value: draft.trim() || "Android Jetpack Compose best practices" },
+            { type: "ask_ai", value: "Extract 5 actionable bullet points:\n{PREV_RESULT}" },
+            { type: "memory_save", value: "compose_notes", kind: "fact" },
+          ].forEach(addStepRow);
+        }, "spark", "soft");
+        btn(builderBar, L("Preset: Math + JS", "نموذج: حساب ثم JS"), () => {
+          stepList.replaceChildren();
+          [
+            { type: "math", value: "(1250 * 1.15) - 180" },
+            { type: "js_code", value: "const n = Number(PREV_RESULT); return JSON.stringify({ total: n, monthly: Number((n/12).toFixed(2)) });" },
+            { type: "ask_ai", value: "Explain this calculation clearly:\n{PREV_RESULT}" },
+          ].forEach(addStepRow);
+        }, "grid", "soft");
+        const collectSteps = () => Array.from(stepList.children).map((x) => x._read()).filter((s) => s.value);
+        btn(m, L("Run Pipeline", "تشغيل المسار"), () => {
+          const steps = collectSteps();
+          if (!steps.length) return toast(L("Add at least one valid step", "أضف خطوة واحدة على الأقل"));
+          const title = titleInp.value.trim() || L("Pipeline", "مسار");
+          const id = "pipe" + uid();
+          requests[id] = "Pipeline · " + title;
+          close();
+          go(0);
+          D.pipelineRun(id, title, JSON.stringify(steps));
+        }, "spark", "solid wide");
+        const actionRow = el("div", m, "row");
+        btn(actionRow, L("Save as Macro", "حفظ كـ ماكرو"), () => {
+          const steps = collectSteps();
+          if (!steps.length) return toast(L("Add at least one valid step", "أضف خطوة واحدة على الأقل"));
+          D.macroCreate(titleInp.value.trim() || L("Saved pipeline", "مسار محفوظ"), JSON.stringify(steps));
+          toast(L("Saved as secret-masked macro", "تم الحفظ في الماكرو"));
+        }, "note", "soft grow");
+        btn(actionRow, L("Stop active", "إيقاف النشط"), () => {
+          D.pipelineStop();
+          toast(L("Stop requested", "تم إرسال أمر الإيقاف"));
+        }, "close", "danger");
+
+        el("h3", m, "", L("SQLite WAL Run History", "سجل التشغيلات (SQLite WAL)"));
+        const histArea = el("div", m);
+        histArea.id = "pipeline-history-area";
+        function renderHistory() {
+          if (!m.open || !m.contains(histArea)) return;
+          histArea.replaceChildren();
+          let runs = [];
+          try { runs = JSON.parse(D.pipelineHistory()); } catch {}
+          if (!runs.length) {
+            el("p", histArea, "sub", L("No pipeline runs recorded yet.", "لا توجد تشغيلات مسجلة بعد."));
+            return;
+          }
+          for (const r of runs) {
+            const card = el("div", histArea, "card");
+            const top = el("div", card, "spread");
+            el("b", top, "copy", r.title);
+            el("span", top, "badge" + (r.status === "failed" || r.status === "stopped" ? " warn" : ""), r.status);
+            el("small", card, "", r.completedSteps + " / " + r.totalSteps + L(" steps · ", " خطوات • ") + date(r.updatedAt));
+            if (Array.isArray(r.stepResults) && r.stepResults.length) {
+              const box = el("div", card, "mono", r.stepResults.map((sr) => `[${sr.stepIndex + 1}] ${sr.description}\n${String(sr.result).slice(0, 300)}`).join("\n\n"));
+              box.hidden = true;
+              btn(card, L("Inspect step outputs", "عرض نتائج الخطوات"), () => { box.hidden = !box.hidden; }, "note", "soft");
+            }
+            const btns = el("div", card, "tools");
+            if ((r.status === "stopped" || r.status === "failed") && r.completedSteps < r.totalSteps) {
+              btn(btns, L("Resume", "استئناف"), () => {
+                const id = "pipe" + uid();
+                requests[id] = "Resume · " + r.title;
+                close();
+                go(0);
+                D.pipelineResume(id, r.runId);
+              }, "spark", "soft");
+            }
+            btn(btns, L("Load steps", "تحميل الخطوات"), () => {
+              let parsed = [];
+              try { parsed = JSON.parse(r.stepsJson); } catch {}
+              openPipelineCenter(r.title, parsed);
+            }, "grid", "soft");
+            btn(btns, L("Delete", "حذف"), () => {
+              D.pipelineDelete(r.runId);
+              renderHistory();
+            }, "close", "danger");
+          }
+        }
+        refreshPipelineHistoryUI = renderHistory;
+        renderHistory();
+      }
+      function openWebSearchTool(initialQuery = "") {
+        if (!D.webSearch) return toast(L("Android app required", "يتطلب تطبيق أندرويد"));
+        const m = sheet(L("Google Search (JSON Scraper)", "بحث جوجل (JSON)"));
+        el("p", m, "sub", L("Headless scraper extracts AI Overview and top results after native approval.", "يجلب ملخص AI وأهم النتائج بتنسيق JSON بعد موافقتك."));
+        const q = el("input", m);
+        q.dir = "auto";
+        q.value = initialQuery || draft;
+        q.placeholder = L("Enter search query…", "اكتب عبارة البحث…");
+        const outArea = el("div", m);
+        const run = () => {
+          const query = q.value.trim();
+          if (!query) return q.focus();
+          const id = uid();
+          outArea.replaceChildren();
+          el("p", outArea, "sub", L("Awaiting approval / scraping Google…", "في انتظار الموافقة أو جلب النتائج…"));
+          toolWaiters["search:" + id] = (res) => {
+            if (!m.open || !m.contains(outArea)) return;
+            outArea.replaceChildren();
+            if (!res.ok) {
+              el("p", outArea, "card danger", L("Search error: ", "خطأ في البحث: ") + (res.error || "unknown"));
+              return;
+            }
+            if (res.aiOverview) {
+              const aiCard = el("div", outArea, "card");
+              el("span", aiCard, "badge", "AI Overview");
+              el("p", aiCard, "copy", res.aiOverview).dir = "auto";
+            }
+            const results = Array.isArray(res.results) ? res.results : [];
+            for (const item of results) {
+              const c = el("div", outArea, "card");
+              el("b", c, "copy", item.title).dir = "auto";
+              if (item.snippet) el("p", c, "sub copy", item.snippet).dir = "auto";
+              if (item.url) el("small", c, "copy", item.url);
+            }
+            if (!res.aiOverview && !results.length) {
+              el("p", outArea, "card", L("No structured items found in DOM.", "لم يتم العثور على نتائج مهيكلة."));
+            }
+            const rawJson = el("pre", outArea, "mono", JSON.stringify(res, null, 2));
+            rawJson.hidden = true;
+            const actions = el("div", outArea, "tools");
+            btn(actions, L("Toggle JSON", "إظهار/إخفاء JSON"), () => { rawJson.hidden = !rawJson.hidden; }, "grid", "soft");
+            btn(actions, L("Ask Gemini", "اسأل جيميناي"), () => cloud(L("Summarize and analyze these search results:\n", "لخّص وحلّل نتائج البحث التالية:\n") + (res.formatted || JSON.stringify(res))), "spark", "soft");
+            if (D.memorySet) {
+              btn(actions, L("Save Memory", "حفظ في الذاكرة"), () => {
+                D.memorySet("search_" + query.slice(0, 40).replace(/\s+/g, "_"), res.formatted || JSON.stringify(res), "fact");
+                toast(L("Saved to Agent Memory", "تم الحفظ في ذاكرة الوكيل"));
+              }, "note", "soft");
+            }
+            btn(actions, L("To Chat", "إلى المحادثة"), () => { draft = res.formatted || ""; close(); go(0); }, "chat", "soft");
+          };
+          D.webSearch(id, query);
+        };
+        btn(m, L("Search & Extract JSON", "بحث واستخراج JSON"), run, "search", "solid wide");
+      }
+      function openSandboxTool(initialMode = "js") {
+        const m = sheet(L("JS & Math Sandbox", "بيئة JS والرياضيات المعزولة"));
+        let mode = initialMode;
+        const tabs = el("div", m, "tabs");
+        const jsBtn = btn(tabs, L("JS Sandbox", "كود JS معزول"), () => switchMode("js"), "", "");
+        const mathBtn = btn(tabs, L("Safe Math", "حساب رياضي آمن"), () => switchMode("math"), "", "");
+        const desc = el("p", m, "sub", "");
+        const prevWrap = el("div", m);
+        el("label", prevWrap, "", "PREV_RESULT (optional string input)");
+        const prevInp = el("input", prevWrap);
+        prevInp.dir = "auto";
+        prevInp.placeholder = L("Input passed as PREV_RESULT", "مدخل اختياري يُمرر كـ PREV_RESULT");
+        const codeArea = el("textarea", m);
+        codeArea.rows = 5;
+        codeArea.dir = "ltr";
+        const presets = el("div", m, "tools");
+        const outBox = el("pre", m, "mono", L("Output appears here.", "تظهر النتيجة هنا."));
+        const outActions = el("div", m, "tools");
+        let lastOutput = "";
+        function renderOutActions() {
+          outActions.replaceChildren();
+          if (!lastOutput) return;
+          btn(outActions, L("To Chat", "إلى المحادثة"), () => { draft = lastOutput; close(); go(0); }, "chat", "soft");
+          if (D.memorySet) {
+            btn(outActions, L("Save Memory", "حفظ في الذاكرة"), () => {
+              D.memorySet((mode === "math" ? "math_" : "js_") + Date.now().toString(36), lastOutput, "fact");
+              toast(L("Saved to Agent Memory", "تم الحفظ في ذاكرة الوكيل"));
+            }, "note", "soft");
+          }
+        }
+        function switchMode(next) {
+          mode = next;
+          jsBtn.className = mode === "js" ? "selected" : "";
+          mathBtn.className = mode === "math" ? "selected" : "";
+          prevWrap.hidden = mode !== "js";
+          presets.replaceChildren();
+          if (mode === "js") {
+            desc.textContent = L("Runs inside an isolated ephemeral WebView with zero Bridge access and network blocked (5s timeout).", "يعمل داخل WebView معزول ومؤقت بدون اتصال شبكة أو صلاحيات نظام.");
+            if (!codeArea.value.trim() || codeArea.value.startsWith("(")) {
+              codeArea.value = 'const items = (PREV_RESULT || "10,20,30").split(",").map(Number);\nreturn { count: items.length, sum: items.reduce((a,b)=>a+b, 0) };';
+            }
+            btn(presets, L("Sample: Array stats", "مثال: إحصاء قائمة"), () => {
+              prevInp.value = "12,18,25,40";
+              codeArea.value = 'const nums = PREV_RESULT.split(",").map(Number);\nreturn { sum: nums.reduce((a,b)=>a+b,0), avg: nums.reduce((a,b)=>a+b,0)/nums.length };';
+            }, "", "soft");
+          } else {
+            desc.textContent = L("Safe recursive-descent arithmetic (+ - * / % ^ and parentheses). No eval().", "محرك حسابي آمن يدعم العمليات الأساسية والأسس والأقواس بدون eval.");
+            if (!codeArea.value.trim() || codeArea.value.includes("return")) {
+              codeArea.value = "(1450 * 1.14 - 120) / 3";
+            }
+            btn(presets, L("Sample: Compound", "مثال: حساب مركب"), () => {
+              codeArea.value = "1000 * (1 + 0.08 / 12) ^ 24";
+            }, "", "soft");
+          }
+        }
+        switchMode(mode);
+        btn(m, L("Run", "تنفيذ"), () => {
+          const val = codeArea.value.trim();
+          if (!val) return codeArea.focus();
+          if (mode === "math") {
+            if (!D.evalMath) return toast(L("Android app required", "يتطلب تطبيق أندرويد"));
+            let res = {};
+            try { res = JSON.parse(D.evalMath(val)); } catch {}
+            lastOutput = res.ok ? String(res.result) : "";
+            outBox.textContent = res.ok ? "= " + res.result : "Error: " + (res.error || "invalid");
+            renderOutActions();
+            return;
+          }
+          if (!D.runCode) return toast(L("Android app required", "يتطلب تطبيق أندرويد"));
+          const id = uid();
+          outBox.textContent = L("Running in sandbox…", "جارٍ التشغيل في البيئة المعزولة…");
+          toolWaiters["code:" + id] = (res) => {
+            if (!m.open || !m.contains(outBox)) return;
+            lastOutput = res.ok ? String(res.output || "") : "";
+            outBox.textContent = res.ok ? (res.output || "undefined") : ("Error: " + (res.error || "failed"));
+            renderOutActions();
+          };
+          D.runCode(id, val, prevInp.value);
+        }, "spark", "solid wide");
+      }
+      function openUsageInsights() {
+        if (!D.usageSummary) return D.action("usage", "", 0);
+        const m = sheet(L("App Usage Insights (Today)", "تحليل استخدام التطبيقات (اليوم)"));
+        let res = {};
+        try { res = JSON.parse(D.usageSummary()); } catch {}
+        if (!res.ok) {
+          el("p", m, "card", L("Usage access permission is required to analyze today's app focus locally on-device.", "يتطلب إذن الوصول إلى الاستخدام لتحليل نشاط التطبيقات محليًا على الجهاز."));
+          btn(m, L("Review & grant permission", "مراجعة وتفعيل الإذن"), () => D.action("grant", "", 0), "grid", "solid wide");
+          return;
+        }
+        el("h1", m, "", res.totalMinutes + L(" min today", " دقيقة اليوم"));
+        el("p", m, "sub", L("Computed locally via Android UsageStatsManager. Nothing leaves your device unless you ask AI.", "يتم الحساب محليًا عبر نظام أندرويد ولا يغادر جهازك إلا بموافقتك."));
+        const apps = Array.isArray(res.apps) ? res.apps : [];
+        for (const a of apps) {
+          const card = el("div", m, "card spread");
+          const left = el("div", card);
+          el("b", left, "copy", a.name || a.packageName);
+          el("small", left, "", a.packageName);
+          el("span", card, "badge", a.minutes + L(" min", " د"));
+        }
+        if (apps.length) {
+          btn(m, L("Summarize Focus with Gemini", "تلخيص نمط التركيز بـ Gemini"), () => {
+            const summaryText = apps.map((a) => `${a.name}: ${a.minutes} min`).join("\n");
+            cloud(L("Analyze my app usage today (total " + res.totalMinutes + " min) and give 3 practical focus tips:\n", "حلل استخدامي للتطبيقات اليوم (الإجمالي " + res.totalMinutes + " دقيقة) واعطني ٣ نصائح عملية للتركيز:\n") + summaryText);
+          }, "spark", "solid wide");
+        }
+      }
       function tools() {
         let m = sheet(L("Tools", "الأدوات")),
           g = el("div", m, "grid");
+        btn(g, L("Pipeline Queue", "طابور المسارات"), () => openPipelineCenter(), "spark");
+        btn(g, L("Google Search (JSON)", "بحث جوجل JSON"), () => openWebSearchTool(), "search");
+        btn(g, L("JS & Math Sandbox", "رمل JS والرياضيات"), () => openSandboxTool(), "grid");
+        btn(g, L("Usage Insights", "تحليل الاستخدام"), () => openUsageInsights(), "chart");
+        btn(g, L("Agent Memory", "ذاكرة الوكيل"), () => { close(); memTab = "memory"; go(2); }, "note");
+        btn(g, L("Reports Center", "مركز التقارير"), report, "chart");
         btn(g,L("Capabilities","الإمكانيات"),capabilityCenter,"grid");
         btn(g,L("Device control","التحكم في الجهاز"),()=>devicePanel(),"grid");
         btn(g,L("External API","API خارجي"),gatewayCall,"spark");
@@ -1929,7 +2553,6 @@
         btn(g, L("Plan a goal", "خطط لهدف"), goalPlanner, "spark");
         btn(g, L("Routines", "الروتين"), routines, "grid");
         btn(g, L("Open document", "فتح مستند"), importText, "note");
-        btn(g, L("Activity report", "تقرير النشاط"), report, "chart");
         btn(g, L("Combine replies", "دمج الردود"), synthesis, "spark");
         for (let [op, label] of Object.entries(names()))
           btn(
@@ -1948,15 +2571,6 @@
             D.action("pick", "", 0);
           },
           "pic",
-        );
-        btn(
-          g,
-          L("App time", "وقت التطبيقات"),
-          () => {
-            close();
-            D.action("usage", "", 0);
-          },
-          "chart",
         );
         btn(
           g,
@@ -2213,6 +2827,16 @@
         );
       }
       function receive(k, v) {
+        if (k === "pipelineUpdate") {
+          if (typeof refreshPipelineHistoryUI === "function") refreshPipelineHistoryUI();
+          return;
+        }
+        if (toolWaiters[k]) {
+          const fn = toolWaiters[k];
+          delete toolWaiters[k];
+          try { fn(JSON.parse(v)); } catch { fn({ ok: false, error: v }); }
+          return;
+        }
         if(k==="voiceListening"){listening=true;go(0);return;}
         if(k==="voiceEnded"){listening=false;if(page===0)render();return;}
         if(k==="voicePartial"){draft=v;const q=$("#q");if(q)q.value=v;return;}
@@ -2364,26 +2988,46 @@
           save();
           render();
         };
-        el("label", m, "", L("Model ID", "اسم النموذج"));
-        let model = el("input", m);
-        model.dir = "ltr";
-        model.placeholder = "Model ID";
-        model.value = S.models[S.p];
-        let ep;
-        if(S.p>=3){el("label",m,"",L("Compatible HTTPS chat completions endpoint","رابط HTTPS متوافق"));ep=el("input",m);ep.placeholder="https://your-provider.example/v1/chat/completions";ep.value=D.endpoint?D.endpoint(S.p):"";}
+        const isBuiltin = S.p === 5;
+        let model, ep, key;
+        if (isBuiltin) {
+          el("p", m, "card sub copy", L("Built-in Gemini works automatically via Firebase AI Logic & App Check. No API key required.", "يعمل Gemini المدمج تلقائيًا عبر Firebase AI Logic و App Check بدون الحاجة لأي مفتاح API."));
+          el("label", m, "", L("Built-in Gemini model", "نموذج Gemini المدمج"));
+          model = el("select", m);
+          [
+            ["gemini-4-hydrogen", "gemini-4-hydrogen (" + L("Default · balanced", "افتراضي • متوازن") + ")"],
+            ["gemini-3.8-flash", "gemini-3.8-flash (" + L("Fast & capable", "سريع ومتقدم") + ")"],
+            ["gemini-3.5-flash-lite", "gemini-3.5-flash-lite (" + L("Ultra-fast Lite", "خفيف وفائق السرعة") + ")"],
+          ].forEach(([val, lbl]) => el("option", model, "", lbl).value = val);
+          model.value = S.models[5] || "gemini-4-hydrogen";
+        } else {
+          el("label", m, "", L("Model ID", "اسم النموذج"));
+          model = el("input", m);
+          model.dir = "ltr";
+          model.placeholder = "Model ID";
+          model.value = S.models[S.p];
+          if (S.p >= 3 && S.p < 5) {
+            el("label", m, "", L("Compatible HTTPS chat completions endpoint", "رابط HTTPS متوافق"));
+            ep = el("input", m);
+            ep.placeholder = "https://your-provider.example/v1/chat/completions";
+            ep.value = D.endpoint ? D.endpoint(S.p) : "";
+          }
+        }
         const cap=flags(S.p);
         for(const [k,label] of [["quality",L("Quality · 1–5","الجودة")],["speed",L("Speed · 1–5","السرعة")],["cost",L("Cost · 1 cheap, 5 expensive","التكلفة")]]){
           el("label",m,"",label);const inp=el("select",m);for(let n=1;n<=5;n++)el("option",inp,"",String(n)).value=n;inp.value=cap[k];inp.onchange=()=>{cap[k]=Number(inp.value);S.caps[S.p]={...cap};save();};
         }
         toggle(m,L("Supports images","يدعم الصور"),cap.vision,v=>{cap.vision=v;S.caps[S.p]={...cap};});
         toggle(m,L("Supports agent planning","يدعم التخطيط"),cap.tools,v=>{cap.tools=v;S.caps[S.p]={...cap};});
-        let key = el("input", m);
-        key.type = "password";
-        key.autocomplete = "off";
-        key.dir = "ltr";
-        key.placeholder = D.hasKey(S.p)
-          ? L("Key stored • enter to replace", "مفتاح محفوظ • اكتب للتغيير")
-          : "API key";
+        if (!isBuiltin) {
+          key = el("input", m);
+          key.type = "password";
+          key.autocomplete = "off";
+          key.dir = "ltr";
+          key.placeholder = D.hasKey(S.p)
+            ? L("Key stored • enter to replace", "مفتاح محفوظ • اكتب للتغيير")
+            : "API key";
+        }
         btn(
           m,
           L("Save connection", "حفظ الإعدادات"),
@@ -2392,15 +3036,15 @@
             if (!/^[a-zA-Z0-9_.:/-]{1,120}$/.test(id))
               return toast(L("Invalid model ID", "اسم النموذج غير صالح"));
             if(ep && (!D.endpointSet||!D.endpointSet(S.p,ep.value.trim())))return toast(L("Invalid HTTPS endpoint","رابط HTTPS غير صالح"));
-            if (key.value.trim() && !D.key(S.p, key.value.trim()))
+            if (key && key.value.trim() && !D.key(S.p, key.value.trim()))
               return toast(L("Key storage failed", "تعذّر حفظ المفتاح"));
             S.models[S.p] = id;
             if (save()) {
               render();
               toast(
                 L(
-                  "Saved locally · not verified",
-                  "تم الحفظ محليًا بدون اختبار الاتصال",
+                  "Saved locally · ready",
+                  "تم الحفظ محليًا",
                 ),
               );
             }
@@ -2416,7 +3060,7 @@
             D.stream(id,JSON.stringify([{id:S.p,model:S.models[S.p]}]),"Reply with OK to verify this connection.",false,false);
           },"spark","wide");
         }
-        if (D.hasKey(S.p))
+        if (!isBuiltin && D.hasKey(S.p))
           btn(
             m,
             L("Remove key", "حذف المفتاح"),

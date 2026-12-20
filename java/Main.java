@@ -22,6 +22,11 @@ public class Main extends Activity {
   private String pendingReport;
   AgentClient agent = new AgentClient(this);
   ToolGateway gateway = new ToolGateway(this);
+  GeminiAiClient gemini;
+  AgentMemoryStore memoryStore;
+  AgentMacroStore macroStore;
+  GoogleSearchScraper searchScraper;
+  PipelineOrchestrator pipeline;
   volatile boolean foreground = false;
   private AlertDialog actionDialog;
   @Override protected void onResume(){super.onResume();foreground=true;}
@@ -76,6 +81,12 @@ public class Main extends Activity {
 
   public void onCreate(Bundle b) {
     super.onCreate(b);
+    AppCheckHelper.configureAppCheck(this, getIntent());
+    gemini = new GeminiAiClient(this);
+    memoryStore = new AgentMemoryStore(this);
+    macroStore = new AgentMacroStore(this);
+    searchScraper = new GoogleSearchScraper(this);
+    pipeline = new PipelineOrchestrator(this, gemini, memoryStore);
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
     if (Intent.ACTION_SEND.equals(getIntent().getAction()))
       shared = getIntent().getStringExtra(Intent.EXTRA_TEXT);
@@ -129,6 +140,8 @@ public class Main extends Activity {
 
   public void onDestroy() {
     agent.cancelAll();
+    if (gemini != null) gemini.cancelAll();
+    if (pipeline != null) pipeline.stopPipeline();
     gateway.cancel();
     DeviceControl.stop();
     jobs.shutdownNow();
@@ -185,13 +198,19 @@ public class Main extends Activity {
 
     @JavascriptInterface
     public boolean hasKey(int p) {
+      if (p == AgentClient.BUILTIN_GEMINI_ID) return true;
       return key(p, null);
+    }
+
+    @JavascriptInterface
+    public boolean hasBuiltInAi() {
+      return true;
     }
 
     @JavascriptInterface
     public boolean key(int p, String value) {
       try {
-        if (p < 0 || p >= AgentClient.NAMES.length) return false;
+        if (p < 0 || p >= AgentClient.BUILTIN_GEMINI_ID) return false;
         if (value != null) {if(value.length()>4000)return false; Vault.set(Main.this, "k" + p, value);}
         return !Vault.get(Main.this, "k" + p, "").isEmpty();
       } catch (Exception e) {
@@ -236,7 +255,7 @@ public class Main extends Activity {
       catch(Exception ex){return "";}
     }
     @JavascriptInterface public boolean endpointSet(int id,String address){
-      if(id<3||id>=AgentClient.NAMES.length)return false;
+      if(id<3||id>=AgentClient.BUILTIN_GEMINI_ID)return false;
       try{String clean=AgentClient.endpoint(address);if(!clean.equals(Vault.get(Main.this,"endpoint"+id,"")))Vault.set(Main.this,"k"+id,"");Vault.set(Main.this,"endpoint"+id,clean);return true;}catch(Exception e){return false;}
     }
     @JavascriptInterface public String approvalAudit(){
@@ -249,6 +268,194 @@ public class Main extends Activity {
     @JavascriptInterface public boolean gatewaySet(String url,String token,String allowed){return gateway.configure(url,token,allowed);}
     @JavascriptInterface public void gatewayRun(String id,String json){gateway.run(id,json);}
     @JavascriptInterface public void gatewayStop(){gateway.cancel();}
+
+    @JavascriptInterface
+    public void runCode(String id, String jsCode, String prevResult) {
+      if (!id.matches("[A-Za-z0-9_-]{1,80}")) return;
+      CodeRunner.runJavaScript(
+          Main.this,
+          jsCode == null ? "" : jsCode,
+          prevResult == null ? "" : prevResult,
+          5000L,
+          res -> {
+            emit("code:" + id, res.toJson().toString());
+            return kotlin.Unit.INSTANCE;
+          });
+    }
+
+    @JavascriptInterface
+    public String evalMath(String expr) {
+      try {
+        double v = SafeMathEvaluator.evaluate(expr);
+        return new JSONObject().put("ok", true).put("result", SafeMathEvaluator.format(v)).toString();
+      } catch (Exception e) {
+        try {
+          return new JSONObject().put("ok", false).put("error", e.getMessage() == null ? "error" : e.getMessage()).toString();
+        } catch (Exception ignored) {
+          return "{\"ok\":false,\"error\":\"error\"}";
+        }
+      }
+    }
+
+    @JavascriptInterface
+    public void webSearch(String id, String query) {
+      if (!id.matches("[A-Za-z0-9_-]{1,80}") || query == null || query.trim().isEmpty()) {
+        emit("search:" + id, "{\"ok\":false,\"error\":\"empty_query\"}");
+        return;
+      }
+      String clean = query.trim();
+      approve(
+          tr("Allow Google Search?", "السماح بالبحث في جوجل؟"),
+          "https://www.google.com/search?q=" + clean,
+          () -> searchScraper.search(clean, 15000L, res -> {
+            emit("search:" + id, res.toJson().toString());
+            return kotlin.Unit.INSTANCE;
+          }),
+          () -> emit("search:" + id, "{\"ok\":false,\"error\":\"approval_denied\"}"));
+    }
+
+    @JavascriptInterface
+    public String memoryList(String query, int limit) {
+      try {
+        JSONArray arr = new JSONArray();
+        for (AgentMemoryStore.MemoryEntry item : memoryStore.search(query, limit)) {
+          arr.put(item.toJson());
+        }
+        return arr.toString();
+      } catch (Exception e) {
+        return "[]";
+      }
+    }
+
+    @JavascriptInterface
+    public String memorySet(String key, String value, String kind) {
+      try {
+        AgentMemoryStore.MemoryEntry entry = memoryStore.set(key, value, kind);
+        return new JSONObject().put("ok", true).put("entry", entry.toJson()).toString();
+      } catch (Exception e) {
+        try {
+          return new JSONObject().put("ok", false).put("error", e.getMessage()).toString();
+        } catch (Exception ignored) {
+          return "{\"ok\":false}";
+        }
+      }
+    }
+
+    @JavascriptInterface
+    public boolean memoryDelete(String key) {
+      return memoryStore.delete(key);
+    }
+
+    @JavascriptInterface
+    public String memoryStats() {
+      try {
+        return new JSONObject()
+            .put("count", memoryStore.count())
+            .put("bytes", memoryStore.storageBytes())
+            .toString();
+      } catch (Exception e) {
+        return "{\"count\":0,\"bytes\":0}";
+      }
+    }
+
+    @JavascriptInterface
+    public String macroList() {
+      return macroStore.list().toString();
+    }
+
+    @JavascriptInterface
+    public String macroCreate(String name, String stepsJson) {
+      try {
+        JSONArray steps = new JSONArray(stepsJson == null ? "[]" : stepsJson);
+        return macroStore.create(name, steps).toString();
+      } catch (Exception e) {
+        return "{}";
+      }
+    }
+
+    @JavascriptInterface
+    public boolean macroDelete(String macroId) {
+      return macroStore.delete(macroId);
+    }
+
+    @JavascriptInterface
+    public void pipelineRun(String id, String title, String stepsJson) {
+      if (!id.matches("[A-Za-z0-9_-]{1,80}")) return;
+      pipeline.startPipeline(id, title == null ? "" : title, stepsJson == null ? "[]" : stepsJson, arabic());
+    }
+
+    @JavascriptInterface
+    public void pipelineResume(String id, String runId) {
+      if (!id.matches("[A-Za-z0-9_-]{1,80}") || runId == null) return;
+      pipeline.resumePipeline(id, runId, arabic());
+    }
+
+    @JavascriptInterface
+    public void pipelineStop() {
+      pipeline.stopPipeline();
+    }
+
+    @JavascriptInterface
+    public String pipelineHistory() {
+      try {
+        JSONArray arr = new JSONArray();
+        for (PipelineRunRecord r : PipelineStateStore.getInstance(Main.this).listRecentRuns(20)) {
+          arr.put(r.toJson());
+        }
+        return arr.toString();
+      } catch (Exception e) {
+        return "[]";
+      }
+    }
+
+    @JavascriptInterface
+    public boolean pipelineDelete(String runId) {
+      if (runId == null || runId.trim().isEmpty()) return false;
+      return PipelineStateStore.getInstance(Main.this).deleteRun(runId.trim());
+    }
+
+    @JavascriptInterface
+    public String usageSummary() {
+      try {
+        Calendar day = Calendar.getInstance();
+        day.set(Calendar.HOUR_OF_DAY, 0);
+        day.set(Calendar.MINUTE, 0);
+        day.set(Calendar.SECOND, 0);
+        day.set(Calendar.MILLISECOND, 0);
+        UsageEvents log = getSystemService(UsageStatsManager.class)
+            .queryEvents(day.getTimeInMillis(), System.currentTimeMillis());
+        if (log == null || !log.hasNextEvent()) {
+          return new JSONObject().put("ok", false).put("reason", "permission").toString();
+        }
+        Map<String, Long> start = new HashMap<>(), totals = new HashMap<>();
+        UsageEvents.Event e = new UsageEvents.Event();
+        while (log.hasNextEvent()) {
+          log.getNextEvent(e);
+          String pkg = e.getPackageName();
+          if (e.getEventType() == 1) start.put(pkg, e.getTimeStamp());
+          if (e.getEventType() == 2 && start.containsKey(pkg))
+            totals.put(pkg, totals.getOrDefault(pkg, 0L) + e.getTimeStamp() - start.remove(pkg));
+        }
+        ArrayList<String> order = new ArrayList<>(totals.keySet());
+        order.sort((a, b) -> Long.compare(totals.get(b), totals.get(a)));
+        JSONArray apps = new JSONArray();
+        long totalMins = 0;
+        PackageManager pm = getPackageManager();
+        for (String pkg : order.subList(0, Math.min(10, order.size()))) {
+          String label = pkg;
+          try {
+            label = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
+          } catch (Exception ignored) { }
+          long mins = totals.get(pkg) / 60000L;
+          totalMins += mins;
+          apps.put(new JSONObject().put("name", label).put("packageName", pkg).put("minutes", mins));
+        }
+        return new JSONObject().put("ok", true).put("totalMinutes", totalMins).put("apps", apps).toString();
+      } catch (Exception ex) {
+        return "{\"ok\":false,\"reason\":\"error\"}";
+      }
+    }
+
     @JavascriptInterface public void action(String op, String text, long date) {
       if("discard".equals(op)){photo="";return;}
       if("stop".equals(op)||"voiceStop".equals(op)){runOnUiThread(()->act(op,text,date));return;}

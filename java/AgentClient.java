@@ -9,8 +9,9 @@ import org.json.*;
 
 /** One approval covers only the displayed payload and named fallback destinations. */
 final class AgentClient {
-  static final String[] NAMES={"OpenAI","DeepSeek","Gemini","Qwen","Custom"};
-  static final String[] DEFAULTS={"https://api.openai.com/v1/chat/completions","https://api.deepseek.com/chat/completions","https://generativelanguage.googleapis.com/v1beta/openai/chat/completions","",""};
+  static final int BUILTIN_GEMINI_ID = 5;
+  static final String[] NAMES={"OpenAI","DeepSeek","Gemini (Key)","Qwen","Custom","Gemini (Built-in)"};
+  static final String[] DEFAULTS={"https://api.openai.com/v1/chat/completions","https://api.deepseek.com/chat/completions","https://generativelanguage.googleapis.com/v1beta/openai/chat/completions","","","firebase-ai-logic"};
   final Main host;
   final ConcurrentHashMap<String,Run> active=new ConcurrentHashMap<>();
   final Map<Integer,Double> latency=new ConcurrentHashMap<>();
@@ -26,9 +27,13 @@ final class AgentClient {
       throw new IllegalArgumentException("HTTPS endpoint required (no credentials, query or fragment)");
     return uri.toASCIIString();
   }
-  String endpoint(int id)throws Exception{return endpoint(Vault.get(host,"endpoint"+id,DEFAULTS[id]));}
+  String endpoint(int id)throws Exception{
+    if(id==BUILTIN_GEMINI_ID)return DEFAULTS[BUILTIN_GEMINI_ID];
+    return endpoint(Vault.get(host,"endpoint"+id,DEFAULTS[id]));
+  }
   boolean configured(int id){
-    try{return id>=0&&id<NAMES.length&&!Vault.get(host,"k"+id,"").isEmpty()&&!endpoint(id).isEmpty();}
+    if(id==BUILTIN_GEMINI_ID)return host.gemini!=null;
+    try{return id>=0&&id<BUILTIN_GEMINI_ID&&!Vault.get(host,"k"+id,"").isEmpty()&&!endpoint(id).isEmpty();}
     catch(Exception e){return false;}
   }
   JSONArray route(String json,String mode,String text,boolean image,boolean tools,int preferred)throws Exception{
@@ -43,8 +48,15 @@ final class AgentClient {
     return out;
   }
   static boolean validModel(String m){return m.matches("[a-zA-Z0-9_.:/-]{1,120}");}
-  void cancel(String id){Run r=active.remove(id);if(r!=null){r.cancel();host.emit(id,"!cancelled");}}
-  void cancelAll(){for(String id:new ArrayList<>(active.keySet()))cancel(id);}
+  void cancel(String id){
+    Run r=active.remove(id);
+    if(r!=null){r.cancel();host.emit(id,"!cancelled");}
+    if(host.gemini!=null)host.gemini.cancel(id);
+  }
+  void cancelAll(){
+    for(String id:new ArrayList<>(active.keySet()))cancel(id);
+    if(host.gemini!=null)host.gemini.cancelAll();
+  }
   void request(String id,String raw,String question,boolean image,String picture,boolean agent,boolean arabic){
     if(!id.matches("[A-Za-z0-9_-]{1,80}")||question.trim().isEmpty()||question.length()>35000||image&&picture.isEmpty()||active.size()>=3){host.emit(id,"!invalid request");return;}
     final List<JSONObject> choices=new ArrayList<>();
@@ -53,10 +65,14 @@ final class AgentClient {
       for(int i=0;i<Math.min(3,arr.length());i++){
         JSONObject x=arr.getJSONObject(i);int p=x.getInt("id");String model=x.getString("model");
         if(!configured(p)||!validModel(model)||!used.add(p)) throw new IllegalArgumentException();
-        choices.add(new JSONObject().put("id",p).put("model",model).put("url",endpoint(p)).put("key",Vault.get(host,"k"+p,"")));
+        choices.add(new JSONObject().put("id",p).put("model",model).put("url",p==BUILTIN_GEMINI_ID?"Firebase AI Logic":endpoint(p)).put("key",p==BUILTIN_GEMINI_ID?"":Vault.get(host,"k"+p,"")));
       }
       if(choices.isEmpty())throw new IllegalArgumentException();
     }catch(Exception e){host.emit(id,"!configure provider");return;}
+    if(choices.get(0).optInt("id")==BUILTIN_GEMINI_ID&&host.gemini!=null){
+      host.gemini.request(id,choices.get(0).optString("model"),question,image,picture,agent,arabic);
+      return;
+    }
     Run run=new Run();if(active.putIfAbsent(id,run)!=null)return;
     StringBuilder detail=new StringBuilder();
     for(JSONObject c:choices)detail.append(NAMES[c.optInt("id")]).append(" / ").append(c.optString("model")).append("\n").append(c.optString("url")).append("\n");
@@ -72,6 +88,18 @@ final class AgentClient {
       if(run.cancelled)return;
       int p=choice.optInt("id");long start=System.currentTimeMillis();StringBuilder answer=new StringBuilder();
       host.emit(id,"@"+NAMES[p]+" / "+choice.optString("model"));
+      if(p==BUILTIN_GEMINI_ID&&host.gemini!=null&&!image){
+        try{
+          String sys=arabic?"Reply in Arabic unless the user requests otherwise.":"Reply in English unless the user requests otherwise.";
+          String res=host.gemini.generateDirectFuture(question,sys).get(65,TimeUnit.SECONDS);
+          if(run.cancelled)return;
+          latency.merge(p,(double)(System.currentTimeMillis()-start),(a,b)->a*.7+b*.3);
+          finish(id,run,"="+res);return;
+        }catch(Exception ex){
+          failure="Built-in Gemini error";
+          continue;
+        }
+      }
       try{
         JSONObject payload=payload(choice.optString("model"),question,image,picture,agent,arabic);
         HttpURLConnection c=(HttpURLConnection)new URL(choice.optString("url")).openConnection();
@@ -84,7 +112,6 @@ final class AgentClient {
         int status=c.getResponseCode();
         if(status!=200){
           failure="HTTP "+status+" ("+NAMES[p]+")";
-          // Only transient errors can fail over. Authorization and client errors must be fixed.
           if(status==408||status==429||status>=500)continue;
           break;
         }
