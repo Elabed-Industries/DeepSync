@@ -28,7 +28,7 @@ PY
 if [ -z "${KEYSTORE:-}" ]; then
  KEYSTORE=debug.jks
  export STOREPASS=android
- [ -f "$KEYSTORE" ] || keytool -genkeypair -keystore "$KEYSTORE" -alias test -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=Alfred Test" -storepass:env STOREPASS
+ [ -f "$KEYSTORE" ] || keytool -genkeypair -keystore "$KEYSTORE" -alias test -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=DeepSync Test" -storepass:env STOREPASS
 fi
-"$bt/apksigner" sign --ks "$KEYSTORE" --ks-pass env:STOREPASS --out Alfred.apk "$dir/aligned.apk"
-"$bt/apksigner" verify --verbose Alfred.apk
+"$bt/apksigner" sign --ks "$KEYSTORE" --ks-pass env:STOREPASS --out DeepSync.apk "$dir/aligned.apk"
+"$bt/apksigner" verify --verbose DeepSync.apk

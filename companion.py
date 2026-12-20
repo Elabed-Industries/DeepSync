@@ -1,4 +1,4 @@
-"""Alfred optional HTTPS tool gateway. Python 3.11+. Never accepts arbitrary shell or paths."""
+"""DeepSync optional HTTPS tool gateway. Python 3.11+. Never accepts arbitrary shell, paths, or Python code."""
 import argparse, asyncio, hmac, http.server, json, os, re, shutil, ssl, subprocess, sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent
@@ -8,7 +8,13 @@ CATALOG={
  "portal.ping":"Check configured DroidRun Portal connection.",
  "portal.apps":"List launcher-visible apps via Portal.",
  "portal.launch":"Launch an explicitly allowlisted app ID.",
- "recording.inspect":"Validate a staged MobileRun schema-3 JSONL recording and produce a reviewed Alfred plan.",
+ "portal.state":"Get simplified device UI state for approved work following.",
+ "portal.phone_state":"Get device status for approved work following.",
+ "portal.tap":"Perform one approved coordinate tap.",
+ "portal.swipe":"Perform one approved coordinate swipe.",
+ "portal.stop_app":"Stop an explicitly allowlisted app ID.",
+ "python.run":"Run the fixed DeepSync task planner or work-report script on a staged JSON file.",
+ "recording.inspect":"Validate a staged MobileRun schema-3 JSONL recording and produce a reviewed DeepSync plan.",
  "hermes.inspect":"Read headers from a staged Hermes bytecode file.",
  "jadx.version":"Check availability of the configured JADX executable.",
  "jadx.decompile":"Decompile a staged APK/Dex you have permission to inspect; output remains in companion workspace."
@@ -36,11 +42,25 @@ class Tools:
   async with self.portal() as client:
    if tool=="portal.ping" and not args:return await client.ping()
    if tool=="portal.apps" and not args:return await client.get_packages()
-   if tool=="portal.launch" and set(args)=={"app_id"}:
+   if tool=="portal.state" and not args:return await client.get_state()
+   if tool=="portal.phone_state" and not args:return await client.get_phone_state()
+   if tool in {"portal.launch","portal.stop_app"} and set(args)=={"app_id"}:
     app=args["app_id"]
     if not isinstance(app,str) or app not in self.apps:raise Rejected("App not in local launch allowlist")
-    return await client.start_app(app)
+    if tool=="portal.launch":return await client.start_app(app)
+    return await client.stop_app(app)
+   if tool=="portal.tap" and set(args)=={"x","y"}:
+    return await client.tap(self.coordinate(args["x"]),self.coordinate(args["y"]))
+   if tool=="portal.swipe" and set(args)=={"start_x","start_y","end_x","end_y","duration"}:
+    duration=args["duration"]
+    if type(duration) is not int or not 0<=duration<=5000:raise Rejected("Invalid swipe duration")
+    x1=self.coordinate(args["start_x"]);y1=self.coordinate(args["start_y"])
+    x2=self.coordinate(args["end_x"]);y2=self.coordinate(args["end_y"])
+    return await client.swipe(x1,y1,x2,y2,duration)
    raise Rejected("Invalid Portal arguments")
+ def coordinate(self,value):
+  if type(value) is not int or not 0<=value<=10000:raise Rejected("Invalid coordinate")
+  return value
  def dispatch(self,tool,args):
   if tool not in self.allowed or tool not in CATALOG:raise Rejected("Tool not enabled")
   if not isinstance(args,dict):raise Rejected("arguments must be an object")
@@ -76,6 +96,10 @@ class Tools:
    out=self.stage/("jadx-"+uuid.uuid4().hex)
    result=self.process([self.jadx,"-d",str(out),str(file)],120)
    result["output_directory"]=out.name;return result
+  if tool=="python.run" and set(args)=={"file","command"}:
+   if not isinstance(args["command"],str) or args["command"] not in {"plan","report"}:raise Rejected("Unsupported Python command")
+   file=self.file(args["file"],{".json"})
+   return self.process([sys.executable,"-I","-S",str(ROOT/"deepsync_tasks.py"),args["command"],file.name],30)
   raise Rejected("Invalid tool arguments")
  def process(self,argv,timeout):
   # Fixed executable and parameters only. Do not run as an administrator.
@@ -115,16 +139,16 @@ def main():
  p.add_argument("--enable",choices=sorted(CATALOG),action="append",default=[])
  p.add_argument("--app",action="append",default=[]);p.add_argument("--jadx")
  a=p.parse_args()
- token=os.environ.get("ALFRED_TOOL_TOKEN","")
- if len(token)<32:raise SystemExit("Set a strong ALFRED_TOOL_TOKEN (at least 32 characters).")
+ token=os.environ.get("DEEPSYNC_TOOL_TOKEN") or os.environ.get("ALFRED_TOOL_TOKEN","")
+ if len(token)<32:raise SystemExit("Set a strong DEEPSYNC_TOOL_TOKEN or legacy ALFRED_TOOL_TOKEN (at least 32 characters).")
  if a.jadx:
   a.jadx=shutil.which(a.jadx)
   if not a.jadx:raise SystemExit("JADX executable not found")
- if "portal.launch" in a.enable and not a.app:raise SystemExit("Provide --app for explicitly allowed package IDs")
+ if {"portal.launch","portal.stop_app"}.intersection(a.enable) and not a.app:raise SystemExit("Provide --app for explicitly allowed package IDs")
  server=Server((a.bind,a.port),Tools(a.stage,a.enable,a.app,jadx=a.jadx),token)
  ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);ctx.minimum_version=ssl.TLSVersion.TLSv1_2;ctx.load_cert_chain(a.cert,a.key)
  server.socket=ctx.wrap_socket(server.socket,server_side=True)
- print("Alfred companion ready; tools:",", ".join(sorted(server.tools.allowed)),flush=True)
+ print("DeepSync companion ready; tools:",", ".join(sorted(server.tools.allowed)),flush=True)
  try:server.serve_forever()
  except KeyboardInterrupt:pass
  finally:server.server_close()

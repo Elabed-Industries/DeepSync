@@ -1,4 +1,4 @@
-"""Alfred source maintenance and optional read-only Portal companion. Python 3.11+."""
+"""DeepSync source maintenance and optional read-only Portal companion. Python 3.11+."""
 import argparse
 import asyncio
 import csv
@@ -35,7 +35,8 @@ def export_source(destination):
              "gradle/wrapper/gradle-wrapper.properties", "gradle/wrapper/gradle-wrapper.jar",
              "gradle/LICENSE.txt", "README.md", ".gitignore", "assets/index.html",
              "res/drawable/alfred.xml", "build.sh", "pack.py", "browser.js", "preview.py",
-             "test_ui.py", "test_preview.py", "BUILD_AND_TEST.md"]
+             "test_ui.py", "test_preview.py", "BUILD_AND_TEST.md", "INTEGRATION.md",
+             "companion.py", "deepsync_tasks.py", "workspace.py", "requirements-portal.txt"]
     files += [str(p.relative_to(ROOT)) for folder in ("java", "res", "tests") for p in (ROOT/folder).rglob("*") if p.is_file() and p.suffix in (".java", ".xml", ".py")]
     files = sorted(set(files))
     with zipfile.ZipFile(destination, "x", compression=zipfile.ZIP_DEFLATED) as archive:
@@ -43,7 +44,7 @@ def export_source(destination):
             p = ROOT / name
             if p.is_symlink() or not p.resolve().is_relative_to(ROOT):
                 raise ValueError("Unexpected file link")
-            archive.write(p, "Alfred/" + name)
+            archive.write(p, "DeepSync/" + name)
     print(f"Exported {len(files)} application files to {destination}")
 
 
@@ -83,7 +84,7 @@ async def portal(chosen, destination, test_transport=None):
         plan = make_plan(packages, chosen)
     with destination.open("x", encoding="utf-8") as f:
         json.dump(plan, f, ensure_ascii=False, indent=2)
-    print(f"Saved {len(chosen)} selected launch steps. Review in Alfred before running.")
+    print(f"Saved {len(chosen)} selected launch steps. Review in DeepSync before running.")
 
 
 def main():

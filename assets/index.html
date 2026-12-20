@@ -7,7 +7,7 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
     />
-    <title>Alfred</title>
+    <title>DeepSync</title>
     <style>
       * {
         box-sizing: border-box;
@@ -405,7 +405,7 @@
       let bad = false,
         S = {
           sessions: [],
-          session: { id: "default", title: "Alfred", style: "" },
+          session: { id: "default", title: "DeepSync", style: "" },
           routines: [],
           tasks: [],
           notes: [],
@@ -543,7 +543,7 @@
         [h, nav, dock, main].forEach((x) => x.replaceChildren());
         let logo = el("div", h, "row");
         logo.innerHTML =
-          '<svg style="width:34px;height:34px" viewBox="0 0 36 36"><rect width="36" height="36" rx="12" fill="#143d3b" stroke="none"/><path stroke="#bbf6d7" stroke-width="3" d="M9 26L18 9L27 26"/><path fill="#ffca93" stroke="none" d="M18 18L19.5 22L23 23L19.5 24L18 28L16.5 24L13 23L16.5 22Z"/></svg><strong>Alfred</strong>';
+          '<svg style="width:34px;height:34px" viewBox="0 0 36 36"><rect width="36" height="36" rx="12" fill="#143d3b" stroke="none"/><path stroke="#bbf6d7" stroke-width="3" d="M9 26L18 9L27 26"/><path fill="#ffca93" stroke="none" d="M18 18L19.5 22L23 23L19.5 24L18 28L16.5 24L13 23L16.5 22Z"/></svg><strong>DeepSync</strong>';
         btn(
           h,
           D.hasKey(S.p) ? (S.adaptive?L("Adaptive","توجيه ذكي"):providers[S.p]) : L("On device", "على الجهاز"),
@@ -652,7 +652,7 @@
         } else {
           S.chat.forEach((m) => {
             let box = el("div", main, "message" + (m.user ? " me" : ""));
-            el("b", box, "", m.user ? L("You", "أنت") : m.from || "Alfred");
+            el("b", box, "", m.user ? L("You", "أنت") : m.from || "DeepSync");
             el("div", box, "copy", m.text).dir = "auto";
             if (!m.user) {
               let r = el("div", box, "tools");
@@ -703,7 +703,7 @@
         q.id = "q";
         q.rows = 1;
         q.dir = "auto";
-        q.placeholder = L("Ask Alfred…", "اسأل ألفريد…");
+        q.placeholder = L("Ask DeepSync…", "اسأل ديب سنك…");
         q.value = draft;
         q.oninput = () => {
           draft = q.value;
@@ -773,7 +773,7 @@
         );
       }
       function messageTools(text) {
-        let m = sheet("Alfred");
+        let m = sheet("DeepSync");
         btn(
           m,
           L("Build checklist", "اختيار مهام من الرد"),
@@ -861,8 +861,8 @@
           m,
           "sub",
           L(
-            "30 min per unscheduled task. Checks Alfred tasks only.",
-            "نص ساعة لكل مهمة بدون موعد. بنراجع جدول ألفريد بس.",
+            "30 min per unscheduled task. Checks DeepSync tasks only.",
+            "نص ساعة لكل مهمة بدون موعد. بنراجع جدول ديب سنك بس.",
           ),
         );
         if (times.length)
@@ -1466,7 +1466,7 @@
         let tasks = S.tasks,
           done = tasks.filter((t) => t.done).length;
         let lines = [
-          "Alfred • " + date(Date.now()),
+          "DeepSync • " + date(Date.now()),
           L("Completed", "اكتمل") + " " + done + " / " + tasks.length,
           "",
         ];
@@ -1867,7 +1867,7 @@
       function devicePanel(prefill=""){
         if(!D.deviceControl)return toast(L("Android app required","يتطلب تطبيق أندرويد"));
         const m=sheet(L("One approved device action","إجراء جهاز واحد بموافقة"));
-        el("p",m,"sub",L("Choose a launcher-visible app package. Alfred opens that app then verifies it is active before the one approved action. Never use this for passwords, payments or security prompts.","اختر حزمة تطبيق متاح للتشغيل. يتحقق ألفريد من التطبيق قبل تنفيذ إجراء واحد. لا تستخدمه لكلمات المرور أو المدفوعات."));
+        el("p",m,"sub",L("Choose a launcher-visible app package. DeepSync opens that app then verifies it is active before the one approved action. Never use this for passwords, payments or security prompts.","اختر حزمة تطبيق متاح للتشغيل. يتحقق ديب سنك من التطبيق قبل تنفيذ إجراء واحد. لا تستخدمه لكلمات المرور أو المدفوعات."));
         btn(m,D.deviceControlReady()?L("Accessibility enabled · review","الإذن متاح • مراجعة"):L("Enable accessibility","تفعيل تسهيلات الاستخدام"),()=>D.action("accessibility","",0),"grid","wide");
         const x=el("textarea",m);x.rows=6;x.value=prefill||JSON.stringify({package:"com.example.app",op:"observe"},null,2);
         el("small",m,"copy",L("Ops: observe, clickText (text), tap (x,y), swipe (x,y,x2,y2), back. Coordinates are screen pixels.","الأوامر: observe, clickText, tap, swipe, back. الإحداثيات بالبكسل."));
@@ -1898,19 +1898,19 @@
         if(!D.gatewayConfig)return toast(L("Android app required","يتطلب تطبيق أندرويد"));
         let cfg={};try{cfg=JSON.parse(D.gatewayConfig());}catch{}
         const m=sheet(L("External tool API","أداة API خارجية"));
-        el("p",m,"sub",L("Your HTTPS service receives {tool, arguments} as JSON. Only allowlisted names can run. Each call requires a native confirmation.","خدمة HTTPS الخاصة بك تستقبل اسم الأداة والمدخلات. كل طلب يحتاج موافقة."));
+        el("p",m,"sub",L("Your HTTPS service receives {tool, arguments} as JSON. Only allowlisted names can run. Python execution is limited to the fixed DeepSync planner/report script. Each call requires a native confirmation.","خدمة HTTPS تستقبل {tool, arguments} بصيغة JSON. لا تعمل إلا الأدوات المسموحة. تنفيذ Python مقيد بسكريبت DeepSync الثابت للخطة والتقرير. كل طلب يحتاج موافقة أصلية."));
         const url=el("input",m);url.placeholder="https://your-service.example/tools";url.value=cfg.url||"";
         const key=el("input",m);key.type="password";key.placeholder=cfg.hasToken?"Token stored":"API token (optional)";
-        const allowed=el("input",m);allowed.placeholder="tool.one, tool.two";allowed.value=cfg.allowed||"";
+        const allowed=el("input",m);allowed.placeholder="python.run, portal.state, portal.tap";allowed.value=cfg.allowed||"";
         btn(m,L("Save gateway","حفظ الاتصال"),()=>{if(D.gatewaySet(url.value.trim(),key.value,allowed.value.trim())){close();toast(L("Saved, not connected yet","تم الحفظ، لم يتم الاتصال بعد"));}else toast(L("Invalid HTTPS URL or tool list","رابط أو قائمة أدوات غير صالحة"));},"check","solid wide");
         btn(m,L("Run a tool","تشغيل أداة"),gatewayCall,"spark","wide");
       }
-      function gatewayCall(){
+      function gatewayCall(prefill=""){
         if(!D.gatewayRun)return toast(L("Android app required","يتطلب تطبيق أندرويد"));
-        const m=sheet(L("Tool request","طلب أداة"));const x=el("textarea",m);x.rows=5;x.value=JSON.stringify({tool:"example.tool",arguments:{}},null,2);
+        const m=sheet(L("Tool request","طلب أداة"));const x=el("textarea",m);x.rows=5;x.value=typeof prefill==="string"&&prefill?prefill:JSON.stringify({tool:"example.tool",arguments:{}},null,2);
         btn(m,L("Review and execute","مراجعة وتنفيذ"),()=>{
           let v;try{v=JSON.parse(x.value);if(!v.tool||!v.arguments||Array.isArray(v.arguments)||typeof v.arguments!=="object")throw 0;}catch{return toast(L("Invalid JSON","JSON غير صالح"));}
-          const id="tool"+uid();requests[id]="API tool";close();go(0);D.gatewayRun(id,JSON.stringify(v));
+          const id="tool"+uid();requests[id]="DeepSync tool";close();go(0);D.gatewayRun(id,JSON.stringify(v));
         },"spark","solid wide");
       }
       function tools() {
@@ -1919,6 +1919,8 @@
         btn(g,L("Capabilities","الإمكانيات"),capabilityCenter,"grid");
         btn(g,L("Device control","التحكم في الجهاز"),()=>devicePanel(),"grid");
         btn(g,L("External API","API خارجي"),gatewayCall,"spark");
+        btn(g,L("Python & agent tasks","Python ومهام الوكيل"),()=>gatewayCall(JSON.stringify({tool:"python.run",arguments:{file:"tasks.json",command:"plan"}},null,2)),"spark");
+        btn(g,L("Follow device work","متابعة عمل الجهاز"),()=>gatewayCall(JSON.stringify({tool:"portal.state",arguments:{}},null,2)),"grid");
         btn(g, L("Conversations", "المحادثات"), conversations, "chat");
         btn(
           g,
@@ -1995,7 +1997,7 @@
               S.chat
                 .map(
                   (x) =>
-                    (x.user ? L("Me", "أنا") : x.from || "Alfred") +
+                    (x.user ? L("Me", "أنا") : x.from || "DeepSync") +
                     "\n" +
                     x.text,
                 )
@@ -2162,7 +2164,7 @@
         let toolContext="";if(S.agent&&D.gatewayConfig){try{const g=JSON.parse(D.gatewayConfig());if(g.allowed){toolContext="Allowed external API tool names: "+g.allowed+". To propose a tool, use an api step with JSON string value containing tool and arguments. Execution requires user approval.";el("small",m,"copy",toolContext);}}catch{}}
         let history = S.chat
           .slice(-6)
-          .map((t) => (t.user ? "User" : t.from || "Alfred") + ": " + t.text)
+          .map((t) => (t.user ? "User" : t.from || "DeepSync") + ": " + t.text)
           .join("\n");
         let memoryCheck;
         const tokens=new Set(text.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu)||[]);
@@ -2254,8 +2256,8 @@
             confirmBox(
               L("No activity available", "لا توجد بيانات"),
               L(
-                "Review usage access for Alfred. This report stays on this device.",
-                "راجع إذن استخدام التطبيقات لألفريد. التقرير محلي.",
+                "Review usage access for DeepSync. This report stays on this device.",
+                "راجع إذن استخدام التطبيقات لديب سنك. التقرير محلي.",
               ),
               L("Review", "مراجعة"),
               () => D.action("grant", "", 0),
@@ -2452,7 +2454,7 @@
           "wide",
         );
         btn(box, L("Clear chat", "مسح المحادثة"), clearChat, "", "danger wide");
-        el("small", main, "", "Alfred   •   0.4.0");
+        el("small", main, "", "DeepSync   •   0.4.0");
       }
       render();
     </script>
