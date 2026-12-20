@@ -109,7 +109,7 @@ public class Main extends Activity {
     web.addJavascriptInterface(new Bridge(), "Device");
     try {
       web.loadDataWithBaseURL(
-          "https://alfred.invalid/",
+          "https://deepsync.invalid/",
           read(getAssets().open("index.html")),
           "text/html",
           "utf-8",
@@ -318,7 +318,7 @@ public class Main extends Activity {
                   new Intent(Intent.ACTION_SEND)
                       .setType("text/plain")
                       .putExtra(Intent.EXTRA_TEXT, t),
-                  "Alfred"));
+                  "DeepSync"));
           break;
         case "alarm":
           Calendar c = Calendar.getInstance();
@@ -470,7 +470,7 @@ public class Main extends Activity {
               new Intent(Intent.ACTION_CREATE_DOCUMENT)
                   .addCategory(Intent.CATEGORY_OPENABLE)
                   .setType("text/plain")
-                  .putExtra(Intent.EXTRA_TITLE, "Alfred-report.txt"),
+                  .putExtra(Intent.EXTRA_TITLE, "DeepSync-report.txt"),
               22);
           break;
         case "grant":

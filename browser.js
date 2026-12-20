@@ -40,7 +40,7 @@
         link.href = URL.createObjectURL(
           new Blob([value], { type: "text/plain" }),
         );
-        link.download = "Alfred-report.txt";
+        link.download = "DeepSync-report.txt";
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 10000);
         return;

@@ -11,7 +11,7 @@ public class Reminder extends BroadcastReceiver {
     AlarmManager a = c.getSystemService(AlarmManager.class);
     NotificationManager n = c.getSystemService(NotificationManager.class);
     n.createNotificationChannel(
-        new NotificationChannel(CHANNEL, "Alfred", NotificationManager.IMPORTANCE_HIGH));
+        new NotificationChannel(CHANNEL, "DeepSync", NotificationManager.IMPORTANCE_HIGH));
     PendingIntent pi =
         PendingIntent.getBroadcast(
             c, 0, new Intent(c, Reminder.class), PendingIntent.FLAG_IMMUTABLE);
@@ -39,7 +39,7 @@ public class Reminder extends BroadcastReceiver {
             id.hashCode(),
             new Notification.Builder(c, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_popup_reminder)
-                .setContentTitle("Alfred")
+                .setContentTitle("DeepSync")
                 .setContentText(t.getString("text"))
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setAutoCancel(true)
@@ -60,7 +60,7 @@ public class Reminder extends BroadcastReceiver {
     try {
       sync(c, true);
     } catch (Exception ex) {
-      android.util.Log.w("Alfred", "Reminder unavailable");
+      android.util.Log.w("DeepSync", "Reminder unavailable");
     }
   }
 }

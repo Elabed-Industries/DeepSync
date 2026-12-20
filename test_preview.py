@@ -3,7 +3,7 @@ from playwright.sync_api import sync_playwright
 from pathlib import Path
 import os,sys
 with sync_playwright() as pw:
- downloads=Path(os.environ.get('TMPDIR','.')).resolve()/'alfred-preview-downloads'; downloads.mkdir(exist_ok=True)
+ downloads=Path(os.environ.get('TMPDIR','.')).resolve()/'deepsync-preview-downloads'; downloads.mkdir(exist_ok=True)
  browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM','/usr/bin/chromium'), downloads_path=str(downloads), args=['--no-sandbox'])
  p=browser.new_page(viewport={'width':360,'height':780},locale='en-US',offline=True)
  errors=[]

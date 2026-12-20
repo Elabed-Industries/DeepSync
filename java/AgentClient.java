@@ -43,6 +43,13 @@ final class AgentClient {
     return out;
   }
   static boolean validModel(String m){return m.matches("[a-zA-Z0-9_.:/-]{1,120}");}
+  boolean visionAllowed(int p){
+    try{
+      JSONObject caps=new JSONObject(Vault.get(host,"data","{}")).optJSONObject("caps");
+      if(caps!=null&&caps.has(String.valueOf(p)))return caps.getJSONObject(String.valueOf(p)).optBoolean("vision",p==0||p==2);
+    }catch(Exception ignored){}
+    return p==0||p==2;
+  }
   void cancel(String id){Run r=active.remove(id);if(r!=null){r.cancel();host.emit(id,"!cancelled");}}
   void cancelAll(){for(String id:new ArrayList<>(active.keySet()))cancel(id);}
   void request(String id,String raw,String question,boolean image,String picture,boolean agent,boolean arabic){
@@ -53,6 +60,7 @@ final class AgentClient {
       for(int i=0;i<Math.min(3,arr.length());i++){
         JSONObject x=arr.getJSONObject(i);int p=x.getInt("id");String model=x.getString("model");
         if(!configured(p)||!validModel(model)||!used.add(p)) throw new IllegalArgumentException();
+        if(image&&!visionAllowed(p))continue;
         choices.add(new JSONObject().put("id",p).put("model",model).put("url",endpoint(p)).put("key",Vault.get(host,"k"+p,"")));
       }
       if(choices.isEmpty())throw new IllegalArgumentException();
