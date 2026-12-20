@@ -5,7 +5,9 @@
 - Companion service dispatcher: 6 unit tests PASS (mock Portal and fixed Python runner).
 - Workspace tests: PASS.
 - Preview JavaScript syntax check: PASS.
-- Reference source integrity: pre-existing `gradlew.bat` checksum mismatch; the file is unchanged in this DeepSync update.
-- Physical Android device, live provider API keys, speech service, accessibility execution, external HTTPS companion and production signing: NOT TESTED. No live costs or performance were measured.
+- New browser regression `tests/test_deepsync_features.py`: ADDED, NOT RUN because Chromium system libraries are unavailable in the sandbox.
+- Reference source integrity: PASS for 5,368 available files after correcting stale index rows; two unavailable entries are explicitly marked `missing`.
+- Source export: PASS; project report and validation document are included.
+- Physical Android device, emulator UI, live provider API keys, speech service, accessibility execution, external HTTPS companion and production signing: NOT TESTED. No live costs or performance were measured.
 
 Do not interpret host checks as device or production acceptance.

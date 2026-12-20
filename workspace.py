@@ -36,6 +36,7 @@ def export_source(destination):
              "gradle/LICENSE.txt", "README.md", ".gitignore", "assets/index.html",
              "res/drawable/alfred.xml", "build.sh", "pack.py", "browser.js", "preview.py",
              "test_ui.py", "test_preview.py", "BUILD_AND_TEST.md", "INTEGRATION.md",
+             "DEEPSYNC_PROJECT_REPORT.md", "VALIDATION.md",
              "companion.py", "deepsync_tasks.py", "workspace.py", "requirements-portal.txt"]
     files += [str(p.relative_to(ROOT)) for folder in ("java", "res", "tests") for p in (ROOT/folder).rglob("*") if p.is_file() and p.suffix in (".java", ".xml", ".py")]
     files = sorted(set(files))

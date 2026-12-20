@@ -13,7 +13,7 @@ CATALOG={
  "portal.tap":"Perform one approved coordinate tap.",
  "portal.swipe":"Perform one approved coordinate swipe.",
  "portal.stop_app":"Stop an explicitly allowlisted app ID.",
- "python.run":"Run the fixed DeepSync task planner or work-report script on a staged JSON file.",
+ "python.run":"Run the fixed DeepSync planner, report, or aggregate analyzer on a staged JSON file.",
  "recording.inspect":"Validate a staged MobileRun schema-3 JSONL recording and produce a reviewed DeepSync plan.",
  "hermes.inspect":"Read headers from a staged Hermes bytecode file.",
  "jadx.version":"Check availability of the configured JADX executable.",
@@ -97,7 +97,7 @@ class Tools:
    result=self.process([self.jadx,"-d",str(out),str(file)],120)
    result["output_directory"]=out.name;return result
   if tool=="python.run" and set(args)=={"file","command"}:
-   if not isinstance(args["command"],str) or args["command"] not in {"plan","report"}:raise Rejected("Unsupported Python command")
+   if not isinstance(args["command"],str) or args["command"] not in {"plan","report","analyze"}:raise Rejected("Unsupported Python command")
    file=self.file(args["file"],{".json"})
    return self.process([sys.executable,"-I","-S",str(ROOT/"deepsync_tasks.py"),args["command"],file.name],30)
   raise Rejected("Invalid tool arguments")

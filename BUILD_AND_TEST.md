@@ -20,6 +20,7 @@ java -cp test-classes app.stark.alfred.EventStreamTest
 # Browser tests require Playwright and a Chromium executable.
 CHROMIUM=/path/to/chromium python test_ui.py
 CHROMIUM=/path/to/chromium python tests/test_new_ui.py
+CHROMIUM=/path/to/chromium python tests/test_deepsync_features.py
 python preview.py DeepSync-Preview.html
 CHROMIUM=/path/to/chromium python test_preview.py DeepSync-Preview.html
 ```

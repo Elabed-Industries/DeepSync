@@ -7,7 +7,7 @@
 | Freefall | Reviewable command imports and manual/approved local routines | UI mocks; no original overlay runtime or arbitrary script execution. |
 | MobileRun | Schema-3 conversion on the app and companion, launch/wait/gesture cue validation | Host conversion tests; no Python automated agent deployed on phone. |
 | DroidRun Portal | Existing upstream Python HTTP client called through companion; ping, launcher listing, approved launch/stop, state and coordinate actions | Unit tests mock Portal. Live endpoint and device required. |
-| DeepSync tasks | Fixed local Python planner/report on staged JSON; no arbitrary code or network | Host tests only; no device execution |
+| DeepSync tasks | Fixed local Python planner/report/aggregate analyzer on staged JSON; no arbitrary code or network | Host tests only; no device execution |
 | Hermes-dec | Server invokes provided source parser on explicitly staged authorized HBC/bundle | Source connection, live HBC fixture needed. |
 | JADX | Companion calls user-installed executable on staged APK or Dex, leaves artifacts in its staging folder | Requires local JADX; not tested with actual executable. |
 
@@ -34,7 +34,7 @@ On Android: Tools → Capabilities → External tool API, enter HTTPS URL ending
 
 Supported names: system.capabilities, portal.ping, portal.apps, portal.launch, portal.stop_app, portal.state, portal.phone_state, portal.tap, portal.swipe, python.run, recording.inspect, hermes.inspect, jadx.version, jadx.decompile.
 
-`python.run` accepts `{"file":"staged.json","command":"plan"}` or `{"file":"staged.json","command":"report"}`. It runs only the fixed `deepsync_tasks.py` script with isolated Python. `plan` validates a goal and up to 12 reviewable steps; `report` summarizes a staged task log. Arbitrary Python, shell, network access, keyboard input, screenshots and paths outside the staging directory are not exposed.
+`python.run` accepts `{"file":"staged.json","command":"plan"}`, `{"file":"staged.json","command":"report"}`, or `{"file":"staged.json","command":"analyze"}`. It runs only the fixed `deepsync_tasks.py` script with isolated Python. `plan` validates a goal and up to 12 reviewable steps; `report` summarizes a staged task log; `analyze` returns aggregate counts and numeric statistics for a staged list or an object with an `items` list, without returning raw text. Arbitrary Python, shell, network access, keyboard input, screenshots and paths outside the staging directory are not exposed.
 
 `portal.launch` and `portal.stop_app` require an explicitly allowlisted `app_id`. `portal.tap` requires integer `x` and `y`; `portal.swipe` requires integer `start_x`, `start_y`, `end_x`, `end_y` and `duration` (0–5000 ms). `portal.state` and `portal.phone_state` return bounded status for approved work following. Every call still requires native confirmation on Android.
 
